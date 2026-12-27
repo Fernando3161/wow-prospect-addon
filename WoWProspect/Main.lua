@@ -1,5 +1,5 @@
 local _, Prospect = ...
-local loginRecipes
+local loginRecipes, startupMessage
 
 local function emit(message)
     print("|cff46c8acWoW Prospect|r " .. message)
@@ -10,28 +10,56 @@ local function version(name)
     return C_AddOns.GetAddOnMetadata(name, "Version") or "unknown"
 end
 
-local function run(message)
-    local input = (message or ""):match("^%s*(.-)%s*$")
-    if input ~= "" and (not input:match("^[1-9]%d*$") or #input > 9) then
-        emit("Usage: /wowprospect [item ID]. Example: /wowprospect 6338")
-        return
-    end
+local function ensureSession()
+    if Prospect.session then return true end
+    local ok, err = pcall(Prospect.StartSnapshots)
+    if ok then startupMessage = err else startupMessage = "Startup error: " .. tostring(err) end
+    return Prospect.session ~= nil
+end
+
+local function buildInfo()
+    return "Phase 2 / " .. version("WoWProspect") .. " / " ..
+        (startupMessage or (Prospect.session and "snapshots ready" or "snapshots pending"))
+end
+
+function Prospect.Diagnostics(input, report)
     local client, build, _, interface = GetBuildInfo()
-    emit(("Read-only, WoW %s (%s), Interface %s"):format(client, build, interface))
-    emit(("TSM %s, AppHelper %s"):format(version("TradeSkillMaster"), version("TradeSkillMaster_AppHelper")))
-    emit("Recipes at login: " .. loginRecipes)
-    emit("Recipes now: " .. Prospect.ProbeRecipes(C_TradeSkillUI))
-    emit("Queue writes BLOCKED: no verified standalone writer.")
-    if interface ~= 16001 then
-        emit("Expected Forever interface 16001. Recheck compatibility before testing.")
+    report(buildInfo())
+    report(("Read-only, WoW %s (%s), Interface %s"):format(client, build, interface))
+    report(("TSM %s, AppHelper %s"):format(version("TradeSkillMaster"), version("TradeSkillMaster_AppHelper")))
+    report("Recipes at login: " .. loginRecipes)
+    report("Recipes now: " .. Prospect.ProbeRecipes(C_TradeSkillUI))
+    report("Queue writes BLOCKED: no verified standalone writer.")
+    if tonumber(interface) ~= 16001 then
+        report("Expected Forever interface 16001. Recheck compatibility before testing.")
         return
     end
     if not C_AddOns.IsAddOnLoaded("TradeSkillMaster") then
-        emit("Enable TradeSkillMaster and TradeSkillMaster_AppHelper, then reload.")
+        report("Enable TradeSkillMaster and TradeSkillMaster_AppHelper, then reload.")
         return
     end
     Prospect.ReportTSM(TSM_API, C_AddOns.IsAddOnLoaded("TradeSkillMaster_AppHelper"),
-        input ~= "" and input or nil, emit)
+        input, report)
+end
+
+local function run(message)
+    local input = (message or ""):match("^%s*(.-)%s*$")
+    if input == "" then
+        ensureSession()
+        if type(Prospect.ToggleViewer) ~= "function" then
+            emit("Snapshot panel missing. Fully exit WoW and restart with the complete Phase 2 folder.")
+            return
+        end
+        Prospect.ToggleViewer(buildInfo())
+    elseif input == "version" then
+        emit(buildInfo())
+    elseif input == "diag" then
+        Prospect.Diagnostics(nil, emit)
+    elseif input:match("^[1-9]%d*$") and #input <= 9 then
+        Prospect.Diagnostics(input, emit)
+    else
+        emit("Usage: /wowprospect [version, diag or item ID]. Example: /wowprospect 6338")
+    end
 end
 
 local function commandTaken(command)
@@ -52,9 +80,14 @@ frame:SetScript("OnEvent", function(self)
     loginRecipes = Prospect.ProbeRecipes(C_TradeSkillUI)
     SLASH_WOWPROSPECT1 = "/wowprospect"
     if commandTaken("/prospect") then
-        emit("/prospect is already in use. Type /wowprospect for diagnostics.")
+        emit("/prospect is already in use. Type /wowprospect for snapshots.")
     else
         SLASH_WOWPROSPECT2 = "/prospect"
     end
     SlashCmdList.WOWPROSPECT = run
+    if not ensureSession() and C_Timer then
+        for _, seconds in ipairs({1, 3, 8}) do
+            C_Timer.After(seconds, ensureSession)
+        end
+    end
 end)

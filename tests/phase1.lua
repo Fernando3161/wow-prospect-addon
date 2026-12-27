@@ -48,7 +48,7 @@ assert(not other.SLASH_WOWPROSPECT2 and other.SLASH_FLENPROSPECTOR1 == "/prospec
 assert(log[1]:find("/wowprospect", 1, true))
 local env = login(false)
 assert(env.SLASH_WOWPROSPECT2 == "/prospect")
-check(env, "", "TSM API unavailable")
+check(env, "diag", "TSM API unavailable")
 local api = {
     SetNumQueued = function() writes = writes + 1 end,
     CraftingQueueIterator = function()
@@ -71,7 +71,7 @@ local api = {
 env.TSM_API = api
 env.C_TradeSkillUI.GetAllRecipeIDs = function() return {42, 43} end
 env.C_TradeSkillUI.GetRecipeInfo = function(id) return { learned = id == 42 } end
-check(env, "", "Interface 16001", "v4.15.15", "v4.15.1", "at login: no IDs", "1 learned in first 2",
+check(env, "diag", "Interface 16001", "v4.15.15", "v4.15.1", "at login: no IDs", "1 learned in first 2",
     "Queue writes BLOCKED", "Unverified TSM queue API: SetNumQueued", "r:42 -> i:123 x5 batches",
     "per batch: i:10 x1, i:11 x2", "Crafting 220c", "DBMinBuyout 500c", "per house: 0.375")
 assert(reads == 5)
@@ -81,16 +81,16 @@ check(env, "0", "Usage:")
 assert(reads == 10)
 env.C_TradeSkillUI.IsTradeSkillLinked = function() return true end
 api.CraftingQueueIterator = function() return function() end end
-check(env, "", "skipped another profession source", "Queue empty", "Item i:6338")
+check(env, "diag", "skipped another profession source", "Queue empty", "Item i:6338")
 env.C_TradeSkillUI.IsTradeSkillLinked = nil
 env.C_TradeSkillUI.GetAllRecipeIDs = function() error("not ready") end
 api.CraftingQueueIterator = function() error("unavailable") end
 api.GetCustomPriceValue = function() error("unavailable") end
-check(env, "", "recipe data unavailable", "Queue read unavailable", "Crafting API unavailable")
+check(env, "diag", "recipe data unavailable", "Queue read unavailable", "Crafting API unavailable")
 loaded.TradeSkillMaster_AppHelper = nil
-check(env, "", "Enable TradeSkillMaster_AppHelper")
+check(env, "diag", "Enable TradeSkillMaster_AppHelper")
 loaded.TradeSkillMaster = nil
-check(env, "", "Enable TradeSkillMaster and TradeSkillMaster_AppHelper")
+check(env, "diag", "Enable TradeSkillMaster and TradeSkillMaster_AppHelper")
 interface = 1
-check(env, "", "Expected Forever interface 16001")
+check(env, "diag", "Expected Forever interface 16001")
 print("PASS: login, slash aliases, recipe visibility, TSM prices, queue reads, failures and zero writes")

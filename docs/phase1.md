@@ -1,6 +1,8 @@
 # Phase 1 · Check the TSM connection
 
-This diagnostic build prints to chat. It never writes to the queue, stores snapshots or opens a profession window. The planning panel comes later.
+These steps describe the original Phase 1 build. For Phase 2, use `/wowprospect diag` wherever the steps below use the bare command. See the [snapshot test](phase2.md) for the new panel.
+
+The Phase 1 build prints to chat. It never writes to the queue, stores snapshots or opens a profession window.
 
 ## Install for testing
 
