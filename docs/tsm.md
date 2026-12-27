@@ -1,0 +1,44 @@
+# TradeSkillMaster integration
+
+## What Phase 0 established
+
+Read-only inspection on 2026-12-27 found Forever `Wow.exe` version `1.60.1.71619`, TradeSkillMaster **v4.15.15** and TradeSkillMaster_AppHelper **v4.15.1**. Both manifests include interface `16001`. Verify the live interface number and versions in the client before relying on them. Paths below are relative to the installed TradeSkillMaster folder unless specified.
+
+| Evidence | Implication |
+|---|---|
+| `App/API.lua` lists `TSM_API.GetPriceSourceKeys`, `IsCustomPriceValid`, `GetCustomPriceValue` and `ToItemString` | Discover and test sources at runtime. Guard failures and missing item data. |
+| The same file exposes `CraftingQueueIterator()` and `GetCraftingQueueItemMaterials(recipeString, result)` | Read queue rows and check materials. Rows expose index, recipe string, output item string and count. No public queue setter or full alt recipe enumerator was found here. |
+| `LibTSMApp/Source/Crafting/Crafting.lua` loads crafts and the queue under `factionrealm`. `LibTSMService/Source/Crafting/Internal/Queue.lua` keys rows by recipe string | Treat the native queue as shared within that scope. Keep recommended crafter assignments in Prospect. Verify which characters see and can use each row. |
+| `LibTSMApp/Source/Crafting/Internal/Restock.lua` computes batch counts and calls `Crafting.SetNumQueued` | This is an internal service call. Its presence does not establish access from another addon. The setter takes an absolute count and updates both settings and live queue state. |
+| `LibTSMService/Source/Crafting/Internal/ProfessionScanner.lua` records character, yield and reagent data on scan | Verify what a standalone addon can observe on login, after a scan and after switching characters. TSM's private cache is not a public recipe API. |
+
+The original [Silver Rod probe](https://github.com/Fernando3161/wow-prospect/pull/20) and [plan importer](https://github.com/Fernando3161/wow-prospect/pull/22) give useful regression cases. They relied on modifying TSM 4.15.12 and opening one profession at a time. The reported live paste test covered Silver Rod. It does not establish standalone, closed-window or multi-character support on this installation.
+
+**Owner decision** — keep the ZIP standalone. If no compatible write path exists, mark native queueing **BLOCKED**. Never patch or redistribute TSM, install an auxiliary bridge, write its SavedVariables directly or count manual entry as success.
+
+## Market and cost checks
+
+The local AppHelper data headers include Forever-EU regional sales and Normal-Horde realm quotes. This is evidence of data on disk only. Confirm the active market, successful load and usable values in game. Require TSM, AppHelper and a synced Desktop App. If data are unavailable, explain what to check and preserve character snapshots.
+
+| Purpose | Proposed input and verification |
+|---|---|
+| Material cost | Use `MatPrice` for each reagent. Compare with `Crafting` for a known single-output and a multi-output recipe. The latter source returns the lowest item crafting cost. Check per-unit versus per-batch normalization. |
+| Sale estimate | Start with `DBMinBuyout`, then `DBMarket` if needed. Show which was used. The inspected default craft value uses a 0.95 multiplier. Verify the fee and avoid applying it twice. Custom TSM operations may differ from this estimate. |
+| Daily volume | Check `DBRegionSoldPerDay` against TSM's Region Avg Daily Sold tooltip. Test a fractional value using the tooltip's scaled expression `DBRegionSoldPerDay * 1000` and divide that result by 1000 once. Confirm units on Forever. Do not divide per-house demand by realm count again. |
+| Other indicators | `DBRegionSaleRate` estimates sale frequency per posting. `DBNumAuctions` measures listings. Neither substitutes for daily units sold. |
+| Freshness | Separate the time Prospect checked from source update time. Show unknown age when no reliable timestamp is exposed. Flag stale or unverified inputs. Never invent a timestamp or silently substitute another provider. |
+
+Source locations include `LibTSMApp/Source/Config/AuctionDBConfig.lua`, `LibTSMApp/Source/Tooltip/Internal/AuctionDB.lua`, `LibTSMSystem/Source/AddonSettings/Schema.lua` and `LibTSMService/Source/Crafting/Internal/Cost.lua`. See TSM's [price source definitions](https://support.tradeskillmaster.com/which-price-sources-can-i-use-and-what-do-they-mean) and [value source definitions](https://support.tradeskillmaster.com/custom-strings/which-value-sources-can-i-use-and-what-do-they-mean). A valid expression can still return no usable value for a particular item.
+
+## Standalone queue test
+
+1. Record versions and check for a callable integration from a separately loaded addon on stock TSM. Establish that it can resolve a learned recipe to the correct TSM recipe string and output, even when the queue starts empty. Prefer a documented public API. If there is no usable writer, stop the write test and record the evidence.
+2. With a known crafter offline and profession windows closed, read the current queue. Use a controlled test recipe such as Silver Rod and preserve an unrelated row. Capture the starting counts. Never run a write test on login or during calculation.
+3. On explicit player confirmation, request a target of two batches. Read back the queue, verify the expected output and check Gathering materials. Repeat to prove no duplication. Inspect the result after reload and on the intended crafter. Restore the test counts through TSM after verification.
+4. Send a plan covering the selected professions in one action. Verify each row against its intended crafter's snapshot and check it in game on that character. Use synthetic records to exercise additional crafters, multiple professions per character and shared recipes without duplicating queue targets. Record live coverage separately.
+
+### Merge and failure rules
+
+For a target of five batches, two pending means add three, five means add zero, and seven means keep seven. Preserve every unrelated row. Re-read the queue immediately before writing. Reject stale previews, ambiguous IDs, incompatible versions and unsupported counts before changing anything.
+
+After applying, read back each count and show actual changes. If a partial write occurs, stop, identify successful and unresolved rows, and refresh before retrying. Never clear the queue or report unverified success. A changed TSM build requires a new compatibility check.
