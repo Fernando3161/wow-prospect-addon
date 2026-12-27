@@ -2,7 +2,7 @@
 
 ## One session across characters
 
-Open `/prospect` on any character with profession windows closed. Choose any combination of characters and professions in the same market, check when their snapshots were updated, and calculate one plan for the selection. The active character can have no professions. All selected crafters can remain offline throughout planning and queueing.
+Open `/prospect` on any character with profession windows closed. Use `/wowprospect` if another addon already owns the shorter command. Choose any combination of characters and professions in the same market, check when their snapshots were updated, and calculate one plan for the selection. The active character can have no professions. All selected crafters can remain offline throughout planning and queueing.
 
 Opening the panel must never change the TSM queue. **Calculate** produces a preview. **Send to TSM** applies the reviewed target counts in one action. A changed selection, quote set, queue or constraint invalidates the preview. Require recalculation before applying a changed plan.
 
