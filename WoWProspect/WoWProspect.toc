@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: WoW Prospect
+## Notes: Read-only Forever diagnostics for TradeSkillMaster prices, recipes and crafting queue.
+## Version: 0.1.0-alpha.1
+## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper
+
+Diagnostics.lua
+Main.lua

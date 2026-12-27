@@ -16,6 +16,12 @@ The original [Silver Rod probe](https://github.com/Fernando3161/wow-prospect/pul
 
 **Owner decision** — keep the ZIP standalone. If no compatible write path exists, mark native queueing **BLOCKED**. Never patch or redistribute TSM, install an auxiliary bridge, write its SavedVariables directly or count manual entry as success.
 
+## Phase 1 result on v4.15.15
+
+**Native queue writes are blocked.** Of 31 functions defined on `TSM_API` in `App/API.lua`, only `CraftingQueueIterator` and `GetCraftingQueueItemMaterials` concern the queue. Both read data. The internal setters in `LibTSMService/Source/Crafting/Crafting.lua` are reached through TSM's private addon table. The `crafting` slash command toggles the UI and `restock_help` explains operation decisions. Neither accepts arbitrary recipe targets. No public import path was found for an absent recipe with its crafter offline.
+
+The [diagnostic addon](phase1.md) reports additional public queue methods by name if present at runtime. It never invokes an unverified method. Reopen the write test when a standalone path is identified and its recipe identity, units and persistence can be verified.
+
 ## Market and cost checks
 
 The local AppHelper data headers include Forever-EU regional sales and Normal-Horde realm quotes. This is evidence of data on disk only. Confirm the active market, successful load and usable values in game. Require TSM, AppHelper and a synced Desktop App. If data are unavailable, explain what to check and preserve character snapshots.

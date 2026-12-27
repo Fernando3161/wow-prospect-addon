@@ -2,11 +2,11 @@
 
 Plan a profitable crafting session across your WoW Forever characters and send the batches to TradeSkillMaster (TSM). This project brings the planning rules from [WoW Prospect](https://github.com/Fernando3161/wow-prospect) into the game.
 
-**Phase 0 · Documentation only.** There is no installable addon yet. The [phase log](docs/STATUS.md) records what has been checked. Direct queue writing is unproven on the installed TSM version.
+**Phase 1 · Read-only diagnostic build.** Use `/wowprospect` to check the connection in chat. The shorter `/prospect` also works when available. FlenTools uses that command for its overlay. See the [in-game check](docs/phase1.md) and [phase log](docs/STATUS.md). Native queue writes are blocked on the inspected TSM version.
 
 ## Planned workflow
 
-1. Type `/prospect` on any character. Choose characters and professions from the account's saved snapshots, including offline crafters. Check when each character's gold and recipes were last seen.
+1. Type `/prospect` or `/wowprospect` on any character. Choose characters and professions from the account's saved snapshots, including offline crafters. Check when each character's gold and recipes were last seen.
 2. Set market share, gold to spend, minimum ROI, minimum profit per craft, maximum crafts per recipe and total crafting minutes.
 3. Review the recommended batches, expected profit, spend and time. See why recipes were skipped.
 4. Choose **Send to TSM** once to fill the native Crafting Queue across the selected professions. No character switching, open profession window or per-profession paste should be needed to plan or queue. You still decide when to buy and craft.
