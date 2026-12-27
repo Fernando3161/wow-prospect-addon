@@ -2,7 +2,7 @@
 
 Plan a profitable crafting session across your WoW Forever characters and send the batches to TradeSkillMaster (TSM). This project brings the planning rules from [WoW Prospect](https://github.com/Fernando3161/wow-prospect) into the game.
 
-**Phase 1 · Read-only diagnostic build.** Use `/wowprospect` to check the connection in chat. The shorter `/prospect` also works when available. FlenTools uses that command for its overlay. See the [in-game check](docs/phase1.md) and [phase log](docs/STATUS.md). Native queue writes are blocked on the inspected TSM version.
+**Phase 2 · Snapshot test build.** Use `/wowprospect` to browse the current character and saved alts. The shorter `/prospect` works when free. FlenTools uses that command for its overlay. Use `/wowprospect diag` for the original chat diagnostics. See the [snapshot test](docs/phase2.md) and [phase log](docs/STATUS.md). Native queue writes remain blocked.
 
 ## Planned workflow
 

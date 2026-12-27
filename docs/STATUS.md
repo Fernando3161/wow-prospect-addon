@@ -52,4 +52,35 @@ Fernando requested Phase 1 after the local merge. The [phase goal](project_plan.
 | Remaining live checks | Reload, profession-window state, offline crafter behavior and independent comparison with the TSM tooltip and queue remain unverified. The write warning is a fixed diagnostic message, not a rejected write. |
 | Standalone insertion, retry, preservation and persistence for an offline crafter | BLOCKED before mutation. No verified setter for arbitrary recipe targets on stock TSM. |
 
-Changed paths include `WoWProspect/`, `tests/phase1.lua`, `.gitignore`, `README.md`, `docs/product.md`, `docs/phase1.md`, `docs/tsm.md` and this log. The diagnostic archive is excluded from Git. Phase 2 has not started.
+Changed paths include `WoWProspect/`, `tests/phase1.lua`, `.gitignore`, `README.md`, `docs/product.md`, `docs/phase1.md`, `docs/tsm.md` and this log. The diagnostic archive is excluded from Git. Committed as `9f6691b` and merged locally as `96a2a2f`.
+
+## PHASE-2 · Character and profession snapshots
+
+2026-12-27 · Branch `phase/02-character-snapshots` · **GATE-2 BLOCKED only on the independent profession UI comparison** · Owner accepted the snapshot build for merge and requested Phase 3.
+
+The owner confirmed gold and offline selection. All 216 learned IDs matched TSM's saved lists by profession. The separate visual comparison below remains unconfirmed. See [issue #1](https://github.com/Fernando3161/wow-prospect-addon/issues/1).
+
+Fernando requested this phase independently of native queue writes. Capture each character's funds, professions and learned recipes in account-wide storage. Provide a read-only selector and copyable diagnostics. Verify isolation, partial refreshes and growing rosters locally, then compare learned IDs in Forever and check persistence across characters with profession windows closed.
+
+### VERIFY-2
+
+| Check | Result |
+|---|---|
+| Lua 5.1 via temporary Lupa, `tests/phase1.lua` | PASS. Existing diagnostic behavior, command aliases, API failures and zero queue writes. |
+| Lua 5.1 via temporary Lupa, `tests/phase2.lua` | PASS. Synthetic roster with sparse profession slots, 508 learned recipes, shared recipes, newly learned recipes, cancellation, linked sources, missing details, empty states, dropped professions, money, simulated relog, faction isolation and selector navigation. |
+| Copy report with simulated UI controls | PASS for generated text and selected recipe IDs. Names, character GUIDs and funds are omitted. |
+| Python `zipfile` and temporary extraction | PASS. `dist/WoWProspect-0.2.0-alpha.2.zip` contains only the manifest and five Lua files under `WoWProspect/`. All extracted bytes match the source. |
+| Alpha 1 chat-only report | Phase 2 files were installed after the running client started. The previous command also fell back to chat whenever startup lacked a snapshot session. The screenshot cannot distinguish those causes. |
+| Alpha 2 startup correction and authorized update | PASS locally. Backed up the installed folder under `dist/`, updated only WoWProspect, verified all six files against the ZIP and ran both Lua suites against the installed copy. Simulated delayed character data, blank realm, Forever ruleset fallback and no visible recipes. |
+| Live alpha 2 report supplied by Fernando | PASS for startup and copied diagnostics. No recipe IDs at login. Later, with the window closed, the active source returned 508 IDs, 99 learned, zero unmapped and zero unreadable. Five profession snapshots were marked complete. |
+| Read-only Python comparison of Prospect and TSM saved crafting data | PASS for disk persistence and agreement. All 216 distinct recipe IDs matched by profession, with identical output IDs and required reagent quantities across 527 slots. The 12 selected IDs also matched the copied report. A timestamped balance was present. Only aggregate results are recorded. |
+| In-memory Lua 5.1 replay of saved snapshots with the `tests/phase2.lua` harness | PASS in simulation. An alt with no professions could browse all 216 saved recipes with windows closed. Changing the simulated alt's gold left the original balance and timestamp unchanged. No game files were written. |
+| Live offline selection on alpha 2 | PASS. The active source had no visible IDs, while the selected offline snapshot retained all five skill levels, scan times and 216 recipes. The selected ID list matched the original report. |
+| Read-only comparison of current and previous Prospect saves | PASS for isolation. A separate alt record appeared and the entire previous character record was unchanged. Each record had a timestamped balance. |
+| Gold comparison against TSM's saved character records | The active character agreed, but the offline crafter's balance differed. The source of the discrepancy is unconfirmed. Alpha 2 accepted transient login and logout readings without verification. |
+| Alpha 3 local regression checks | Both Lua 5.1 suites passed. Confirmed delayed gold, short sessions, stale timers, genuine zero balances and logout behavior. A separate in-memory replay using the saved roster and simulated money events preserved 216 recipes and independent balances. |
+| Live alpha 3 gold and offline selection | PASS. Fernando confirmed the displayed gold. Both saved balances were flagged as confirmed and independently matched their corresponding TSM records. The installed files matched the alpha 3 ZIP. |
+| Alpha 3 persistence and recipe verification | PASS for saved data. The offline snapshot was unchanged across consecutive saves. All five skills and 216 recipe counts matched the report, all 12 selected IDs matched, and the complete ID sets agreed with TSM for each profession. The active source had no visible IDs. |
+| [In-game acceptance](phase2.md) | Remaining check: compare each saved list with the character's unfiltered learned recipes in the profession UI. For initial capture, open each profession once to establish a complete list. The offline test confirms subsequent access with windows closed. |
+
+Changed paths include `WoWProspect/{Main,Scanner,Snapshots,Viewer}.lua`, `WoWProspect/WoWProspect.toc`, `tests/phase1.lua`, `tests/phase2.lua`, `README.md`, `docs/phase1.md`, `docs/phase2.md` and this log. Phase 3 has not started.
