@@ -1,6 +1,6 @@
 # Phase 3 · Crafting calculation
 
-The calculation runs on demand. Loading the addon starts no price queries or planning. The [snapshot viewer](phase2.md) remains the in-game interface until Phase 4. No part of this phase changes the queue.
+The calculation runs on demand. Loading the addon starts no price queries or planning. The [Phase 4 preview](phase4.md) now uses the same calculation in small batches through `Market.Begin` and `job:Step`. No part of this phase changes the queue.
 
 ## Calling the planner
 
@@ -14,7 +14,7 @@ local plan, err = Prospect.Market.Plan(Prospect.session, selected, {
 })
 ~~~
 
-These settings match the [worked example](optimizer.md). Use integer copper, basis points, whole batches and milliseconds. Omit `maxMs` for unlimited time. Zero is a real limit. The current model uses 48 hours and a 5% auction cut. Override the latter with `feeBps` when the applicable cut is verified.
+These settings match the [worked example](optimizer.md). Use integer copper, basis points, whole batches and milliseconds. Omit `maxMs` for unlimited time. Zero is a real limit. The defaults are 48 hours and a 5% auction cut. Override the latter with `feeBps` when the applicable cut is verified. Phase 4.1 adds optional `days` (positive whole days), `roundUp` and `speculative`. When stocking is enabled, supply `stockTarget` in batches and `stockBps` in basis points of the total budget.
 
 Only confirmed active gold is available by default. With `sharedFunds = true`, add each selected offline character's confirmed balance once. The result flags `offlineFunds` if the budget depends on those balances. Invalid controls, pending active gold, excessive budgets and unavailable dependencies return `nil, err`.
 

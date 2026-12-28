@@ -128,6 +128,11 @@ end
 
 function Prospect.RefreshViewer()
     if panel and panel:IsShown() and not copying then render() end
+    if Prospect.RefreshPanel then Prospect.RefreshPanel() end
+end
+
+function Prospect.ViewerShown()
+    return panel and panel:IsShown()
 end
 
 local function navigate(byCharacter, delta)
@@ -192,6 +197,7 @@ local function createPanel()
         copying = not copying
         render()
     end)
+    button("Planner", 467, 15, 96, function() Prospect.TogglePanel(panel.startup, false) end)
     local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 25, -170)
     scroll:SetPoint("BOTTOMRIGHT", -48, 62)

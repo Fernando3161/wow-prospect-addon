@@ -2,9 +2,9 @@
 
 Plan a profitable crafting session across your WoW Forever characters and send the batches to TradeSkillMaster (TSM). This project brings the planning rules from [WoW Prospect](https://github.com/Fernando3161/wow-prospect) into the game.
 
-**Phase 3 · Local planner.** The [calculation engine](docs/phase3.md) works with selected profession snapshots and read-only TSM quotes. The planning panel is scheduled for Phase 4. Native queue writes remain blocked.
+**Phase 4.1 · Planning preview.** Open `/wowprospect`, select saved professions and click **Calculate**. Try a longer selling window for equipment, or enable [rounding and speculative stock](docs/phase4.md#slow-selling-items). Hover over planned and skipped recipes to inspect demand. **Send to TSM** remains disabled. See the [Forever test checklist](docs/phase4.md).
 
-Use `/wowprospect` to browse the current character and saved alts. The shorter `/prospect` works when free. FlenTools uses that command for its overlay. Use `/wowprospect diag` for the original chat diagnostics. See the [snapshot test](docs/phase2.md) and [phase log](docs/STATUS.md).
+The shorter `/prospect` works when free. FlenTools uses that command for its overlay. Use `/wowprospect snapshots` to browse saved recipes and balances, or `/wowprospect diag` for the original chat diagnostics. See the [calculation engine](docs/phase3.md) and [phase log](docs/STATUS.md).
 
 ## Planned workflow
 

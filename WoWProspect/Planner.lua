@@ -14,16 +14,41 @@ function Planner.Validate(c)
     if not whole(c.maxCrafts, 1) then return "maxCrafts" end
     if c.maxMs ~= nil and not whole(c.maxMs, 0) then return "maxMs" end
     if c.feeBps ~= nil and (not whole(c.feeBps, 0) or c.feeBps > 10000) then return "feeBps" end
+    if c.days ~= nil and not whole(c.days, 1) then return "days" end
+    if c.speculative then
+        if not whole(c.stockTarget, 1) then return "stockTarget" end
+        if not whole(c.stockBps, 0) or c.stockBps > 10000 then return "stockBps" end
+    end
 end
 
 local function limit(value, ceiling)
     return whole(value, 0) and math.min(value, ceiling) or ceiling
 end
 
+-- TSM volume has three decimal places. Multiply before dividing to
+-- avoid rounding a mathematically whole forecast into the next unit.
+local function demand(row, c)
+    return math.floor(row.daily * 1000 + 0.5) * c.shareBps * (c.days or 2) / 10000000
+end
+
 -- Sum P(D >= k) for each unit in the next batch. Keep log P(D = k)
 -- so that a large mean can recover from underflow at k = 0.
+local function sales(mean)
+    local logP, logMean, survival, k = -mean, math.log(mean), 1, 0
+    return function(units)
+        local additional = 0
+        for i = 1, units do
+            k = k + 1
+            survival = math.max(0, survival - math.exp(logP))
+            additional = additional + survival
+            logP = logP + logMean - math.log(k)
+        end
+        return additional
+    end
+end
+
 local function choices(row, c, stock, result, options)
-    local mean = row.daily * c.shareBps / 10000 * result.hours / 24
+    local mean = demand(row, c)
     if mean == 0 then return "no demand" end
     if c.maxMs and not row.castMs then return "unknown duration" end
     local maximum = math.min(c.maxCrafts, math.floor(c.budget / row.cost))
@@ -38,19 +63,14 @@ local function choices(row, c, stock, result, options)
     if maximum == 0 then return "material stock" end
 
     local net = row.price * (10000 - result.feeBps) / 10000
-    local logP, logMean, survival, sold = -mean, math.log(mean), 1, 0
+    local nextSales, sold = sales(c.roundUp and math.ceil(mean) or mean), 0
     for n = 1, maximum do
         if result.unitsLeft < row.yield then
             result.limits.units = true
             return "unit limit"
         end
         result.unitsLeft = result.unitsLeft - row.yield
-        local additional = 0
-        for k = (n - 1) * row.yield + 1, n * row.yield do
-            survival = math.max(0, survival - math.exp(logP))
-            additional = additional + survival
-            logP = logP + logMean - math.log(k)
-        end
+        local additional = nextSales(row.yield)
         sold = sold + additional
         local spend, marginal = n * row.cost, additional * net - row.cost
         local profit = sold * net - spend
@@ -66,8 +86,8 @@ local function choices(row, c, stock, result, options)
     end
 end
 
-local function fits(option, stock, used, batches)
-    for item, amount in pairs(option.recipe.materials) do
+local function fits(row, stock, used, batches)
+    for item, amount in pairs(row.materials) do
         if stock[item] and (used[item] or 0) + amount * batches > stock[item] then
             return false
         end
@@ -116,7 +136,7 @@ local function seed(groups, c, stock, result)
             (prior and prior.recipe == row and prior.batches + 1 == option.batches))
             and result.spend + row.cost <= c.budget
             and (not c.maxMs or ms + row.castMs <= c.maxMs)
-            and fits(option, stock, used, 1) then
+            and fits(row, stock, used, 1) then
             chosen[row.output] = option
             reserve(option, used, 1)
             result.spend = result.spend + row.cost
@@ -158,7 +178,7 @@ local function search(groups, c, stock, result, maxNodes)
             local ms = state.ms + (option and option.ms or 0)
             local profit = state.profit + (option and option.profit or 0)
             if spend <= c.budget and (not c.maxMs or ms <= c.maxMs)
-                and (not option or fits(option, stock, used, option.batches)) then
+                and (not option or fits(option.recipe, stock, used, option.batches)) then
                 local child = { index = 0, spend = spend, ms = ms, profit = profit, choice = option,
                     count = state.count, parent = state }
                 if option then
@@ -182,6 +202,68 @@ local function search(groups, c, stock, result, maxNodes)
     end
 end
 
+-- Only consider outputs with no qualifying regular option. Rank by
+-- full-sale ROI weighted by the chance of at least one sale. Allocate
+-- one batch per output before trying to reach a larger target.
+local function stockPlan(rows, c, stock, result, outputs, reasons)
+    local ranked, picked, ordered = {}, {}, {}
+    local cap = math.floor(c.budget / 10000) * c.stockBps
+        + math.floor((c.budget % 10000) * c.stockBps / 10000)
+    for _, row in ipairs(rows) do
+        local reason = reasons[row]
+        if not outputs[row.output] and (reason == "no additional profit" or reason == "minimum profit"
+            or reason == "minimum ROI") then
+            local gain = row.price * row.yield * (10000 - result.feeBps) / 10000 - row.cost
+            if gain > 0 and gain >= c.minProfit and gain * 10000 >= c.minRoiBps * row.cost then
+                local chance = 1 - math.exp(-demand(row, c))
+                ranked[#ranked+1] = {recipe=row, batches=1, profit=gain * chance / row.cost}
+                reasons[row] = "speculative budget"
+            end
+        end
+    end
+    table.sort(ranked, prefer)
+    local ms, used = 0, {}
+    local function take(row, choice)
+        if result.stockSpend + row.cost > cap then return false end
+        if c.maxMs and ms + row.castMs > c.maxMs then reasons[row] = "time"; return false end
+        if not fits(row, stock, used, 1) then reasons[row] = "material stock"; return false end
+        if result.unitsLeft < row.yield then
+            result.limits.units, reasons[row] = true, "unit limit"
+            return false
+        end
+        if not choice then
+            choice = {recipe=row, speculative=true, batches=0, spend=0, units=0}
+            ordered[#ordered+1], picked[row.output] = choice, choice
+        end
+        reserve(choice, used, 1)
+        choice.batches = choice.batches + 1
+        choice.units, choice.spend = choice.units + row.yield, choice.spend + row.cost
+        choice.ms = row.castMs and choice.batches * row.castMs
+        ms = ms + (row.castMs or 0)
+        result.stockSpend = result.stockSpend + row.cost
+        result.unitsLeft = result.unitsLeft - row.yield
+        return true
+    end
+    for _, option in ipairs(ranked) do
+        local row = option.recipe
+        if not picked[row.output] then take(row) end
+    end
+    local active = ordered
+    for n = 2, math.min(c.stockTarget, c.maxCrafts) do
+        if #active == 0 then break end
+        local more = {}
+        for _, choice in ipairs(active) do
+            if take(choice.recipe, choice) then more[#more+1] = choice end
+        end
+        active = more
+    end
+    result.stockCount = #ordered
+    for id, quantity in pairs(used) do
+        if stock[id] then stock[id] = stock[id] - quantity end
+    end
+    return ordered, {budget=c.budget-result.stockSpend, maxMs=c.maxMs and c.maxMs-ms}
+end
+
 -- Rows are normalized in stable order by Market. Neither the rows nor the
 -- material availability supplied by the caller are mutated.
 function Planner.Solve(rows, controls, stock, limits)
@@ -193,7 +275,8 @@ function Planner.Solve(rows, controls, stock, limits)
     end
     local result = {
         rows = {}, skipped = {}, limits = {}, nodes = 0, unitsLeft = limit(limits.units, 25000),
-        hours = 48, feeBps = controls.feeBps or 500, spend = 0, profit = 0, ms = 0,
+        hours = (controls.days or 2) * 24, feeBps = controls.feeBps or 500, spend = 0, profit = 0, ms = 0,
+        roundUp = controls.roundUp, speculative = controls.speculative, stockCount = 0, stockSpend = 0,
     }
     local outputs, groups, reasons = {}, {}, {}
     for _, row in ipairs(rows) do
@@ -209,21 +292,46 @@ function Planner.Solve(rows, controls, stock, limits)
     end
     for _, group in ipairs(groups) do table.sort(group, prefer) end
     table.sort(groups, function(a, b) return prefer(a[1], b[1]) end)
-    search(groups, controls, stock, result, limit(limits.nodes, 30000))
+    local extra, remaining = {}, controls
+    if controls.speculative then
+        local available = {}
+        for id, count in pairs(stock) do available[id] = count end
+        stock = available
+        extra, remaining = stockPlan(rows, controls, stock, result, outputs, reasons)
+    end
+    if remaining.budget > 0 then search(groups, remaining, stock, result, limit(limits.nodes, 30000)) end
+    for _, choice in ipairs(extra) do result.rows[#result.rows+1] = choice end
+    result.spend, result.profit = result.spend + result.stockSpend, 0
     local selected = {}
     for _, option in ipairs(result.rows) do
-        selected[option.recipe.output] = option.recipe
+        local row = option.recipe
+        selected[row.output] = row
+        -- Rounding and full-sale thresholds affect selection only. Always
+        -- report the original demand forecast, including possible losses.
+        local net = row.price * (10000 - result.feeBps) / 10000
+        option.mean = demand(row, controls)
+        option.fullProfit = option.units * net - option.spend
+        option.rounded = not option.speculative and controls.roundUp and option.mean ~= math.ceil(option.mean)
+        if option.speculative or option.rounded then
+            option.sold = sales(option.mean)(option.units)
+            option.profit = option.sold * net - option.spend
+            option.roi = option.profit / option.spend
+        end
+        result.profit = result.profit + option.profit
         result.ms = result.ms and option.ms and result.ms + option.ms
     end
     for _, row in ipairs(rows) do
         if selected[row.output] ~= row then
-            local reason = reasons[row] or (selected[row.output] and "alternate source" or "not selected")
-            result.skipped[#result.skipped + 1] = { recipe = row, reason = reason }
+            local reason = selected[row.output] and "alternate source" or reasons[row] or "not selected"
+            result.skipped[#result.skipped + 1] = {
+                recipe = row, reason = reason, mean = demand(row, controls),
+                fullBatch = row.price * row.yield * (10000 - result.feeBps) / 10000 - row.cost,
+            }
         end
     end
     result.remaining = controls.budget - result.spend
     if result.spend > 0 then result.roi = result.profit / result.spend end
-    result.approximate = next(result.limits) ~= nil
+    result.approximate = next(result.limits) ~= nil or result.stockCount > 0
     if #result.rows == 0 then
         result.empty = result.approximate and "search incomplete" or "no eligible profitable batches"
     end

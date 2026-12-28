@@ -29,17 +29,19 @@ end
 
 -- Cache misses too. All variants of an item must use the same quotes
 -- within a calculation. Recalculate from scratch on each new request.
-local function quotes(api)
+local function quotes(api, checks)
     local cache = {}
     return function(expression, item)
         if not cache[expression] then
             cache[expression] = { valid = read(api.IsCustomPriceValid, expression) }
         end
         local values = cache[expression]
-        if not values.valid then return end
         if values[item] == nil then
-            local value = read(api.GetCustomPriceValue, expression, "i:" .. item)
+            local value = values.valid and read(api.GetCustomPriceValue, expression, "i:" .. item)
             values[item] = whole(value, 0) and value or false
+            if checks then
+                checks[#checks + 1] = {expression, item, values[item]}
+            end
         end
         if values[item] then return values[item] end
     end
@@ -92,7 +94,7 @@ local function normalize(recipe, row, quote, source)
     end
 end
 
-local function funds(session, selection, shared)
+function Market.Funds(session, selection, shared)
     local player = session.player
     if not session.moneyReady or session.moneyPending or not player.moneyConfirmed
         or not whole(player.copper, 0) then return end
@@ -112,10 +114,10 @@ end
 
 -- Selection maps character GUIDs to sets of profession IDs in this market.
 -- No iteration over other markets, scans, writes or queue calls.
-function Market.Plan(session, selection, controls, source, limits)
+function Market.Begin(session, selection, controls, source, limits)
     local invalid = Planner.Validate(controls)
     if invalid then return nil, invalid end
-    local available = funds(session, selection, controls.sharedFunds == true)
+    local available = Market.Funds(session, selection, controls.sharedFunds == true)
     if not available then return nil, "active funds unconfirmed" end
     if controls.budget > available then return nil, "insufficient confirmed funds" end
     if not source then
@@ -127,7 +129,7 @@ function Market.Plan(session, selection, controls, source, limits)
     if not api or not api.IsCustomPriceValid or not api.GetCustomPriceValue then
         return nil, "TSM price API unavailable"
     end
-    local quote, rows, skipped, outputs = quotes(api), {}, {}, {}
+    local pending, skipped = {}, {}
     for _, guid in ipairs(keys(selection)) do
         local player = session.roster[guid]
         for _, skill in ipairs(keys(selection[guid])) do
@@ -140,35 +142,69 @@ function Market.Plan(session, selection, controls, source, limits)
                     }
                 else
                     for _, id in ipairs(keys(p.recipes)) do
-                        local row = { guid = guid, profession = skill, id = id, scannedAt = p.completeAt }
-                        local reason = normalize(p.recipes[id], row, quote, source)
-                        if reason then
-                            skipped[#skipped + 1] = { recipe = row, reason = reason }
-                        else
-                            -- Stale alts may disagree on the output of one spell.
-                            local old = outputs[id]
-                            if old == nil then outputs[id] = row.output
-                            elseif old ~= row.output then outputs[id] = false end
-                            rows[#rows + 1] = row
-                        end
+                        pending[#pending + 1] = { guid = guid, profession = skill, id = id,
+                            scannedAt = p.completeAt, name = p.recipes[id].name, record = p.recipes[id] }
                     end
                 end
             end
         end
     end
-    local candidates = {}
-    for _, row in ipairs(rows) do
-        if outputs[row.id] then
-            candidates[#candidates + 1] = row
-        else
-            skipped[#skipped + 1] = { recipe = row, reason = "conflicting recipe outputs" }
+    local checks, rows, outputs = {}, {}, {}
+    local quote = quotes(api, checks)
+    local job = { done = 0, total = #pending }
+    -- The preview advances a small batch on each frame. Discarding the job
+    -- cancels it without leaving a timer or a partial result in the session.
+    function job:Step(size)
+        for i = self.done + 1, math.min(self.done + size, self.total) do
+            local row = pending[i]
+            local reason = normalize(row.record, row, quote, source)
+            row.record = nil
+            if reason then
+                skipped[#skipped + 1] = { recipe = row, reason = reason }
+            else
+                -- Stale alts may disagree on the output of one spell.
+                local old = outputs[row.id]
+                if old == nil then outputs[row.id] = row.output
+                elseif old ~= row.output then outputs[row.id] = false end
+                rows[#rows + 1] = row
+            end
+            self.done = i
         end
+        if self.done < self.total then return false end
+        local candidates = {}
+        for _, row in ipairs(rows) do
+            if outputs[row.id] then
+                candidates[#candidates + 1] = row
+            else
+                skipped[#skipped + 1] = { recipe = row, reason = "conflicting recipe outputs" }
+            end
+        end
+        local result, err = Planner.Solve(candidates, controls, source.stock, limits)
+        if not result then return nil, err end
+        for _, entry in ipairs(skipped) do result.skipped[#result.skipped + 1] = entry end
+        result.offlineFunds = controls.budget > session.player.copper
+        result.volumeSource = "DBRegionSoldPerDay (regional daily units per house)"
+        result.sourceAge = "unknown"
+        result.checks = checks
+        return result
     end
-    local result, err = Planner.Solve(candidates, controls, source.stock, limits)
-    if not result then return nil, err end
-    for _, entry in ipairs(skipped) do result.skipped[#result.skipped + 1] = entry end
-    result.offlineFunds = controls.budget > session.player.copper
-    result.volumeSource = "DBRegionSoldPerDay (regional daily units per house)"
-    result.sourceAge = "unknown"
-    return result
+    return job
+end
+
+function Market.Plan(session, selection, controls, source, limits)
+    local job, err = Market.Begin(session, selection, controls, source, limits)
+    if not job then return nil, err end
+    return job:Step(job.total)
+end
+
+function Market.CheckQuotes(api, checks)
+    local quote, index = quotes(api), 1
+    return function(size)
+        for i = index, math.min(index + size - 1, #checks) do
+            local check = checks[i]
+            if (quote(check[1], check[2]) or false) ~= check[3] then return false end
+            index = i + 1
+        end
+        if index > #checks then return true end
+    end
 end

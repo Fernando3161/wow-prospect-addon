@@ -18,7 +18,7 @@ local function ensureSession()
 end
 
 local function buildInfo()
-    return "Phase 3 / " .. version("WoWProspect") .. " / " ..
+    return "Phase 4.1 / " .. version("WoWProspect") .. " / " ..
         (startupMessage or (Prospect.session and "snapshots ready" or "snapshots pending"))
 end
 
@@ -44,13 +44,13 @@ end
 
 local function run(message)
     local input = (message or ""):match("^%s*(.-)%s*$")
-    if input == "" then
+    if input == "" or input == "snapshots" then
         ensureSession()
-        if type(Prospect.ToggleViewer) ~= "function" then
-            emit("Snapshot panel missing. Fully exit WoW and restart with the complete addon folder.")
+        if type(Prospect.TogglePanel) ~= "function" then
+            emit("Planning panel missing. Fully exit WoW and restart with the complete addon folder.")
             return
         end
-        Prospect.ToggleViewer(buildInfo())
+        Prospect.TogglePanel(buildInfo(), input == "snapshots")
     elseif input == "version" then
         emit(buildInfo())
     elseif input == "diag" then
@@ -58,7 +58,7 @@ local function run(message)
     elseif input:match("^[1-9]%d*$") and #input <= 9 then
         Prospect.Diagnostics(input, emit)
     else
-        emit("Usage: /wowprospect [version, diag or item ID]. Example: /wowprospect 6338")
+        emit("Usage: /wowprospect [snapshots, version, diag or item ID]. Example: /wowprospect 6338")
     end
 end
 
@@ -80,7 +80,7 @@ frame:SetScript("OnEvent", function(self)
     loginRecipes = Prospect.ProbeRecipes(C_TradeSkillUI)
     SLASH_WOWPROSPECT1 = "/wowprospect"
     if commandTaken("/prospect") then
-        emit("/prospect is already in use. Type /wowprospect for snapshots.")
+        emit("/prospect is already in use. Type /wowprospect for the planner.")
     else
         SLASH_WOWPROSPECT2 = "/prospect"
     end
