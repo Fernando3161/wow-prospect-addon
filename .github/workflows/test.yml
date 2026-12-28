@@ -21,6 +21,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Lua 5.1 runtime
-        run: python -m pip install --only-binary=:all: lupa==2.9
+        run: "python -m pip install --only-binary=:all: lupa==2.9"
       - name: Verify the package and run the Lua suites
         run: python -B tools/test.py
