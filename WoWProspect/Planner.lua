@@ -1,0 +1,231 @@
+local _, Prospect = ...
+local Planner = {}
+Prospect.Planner = Planner
+
+local function whole(value, minimum)
+    return type(value) == "number" and value >= minimum and value < 2^53 and value % 1 == 0
+end
+
+function Planner.Validate(c)
+    if not whole(c.shareBps, 0) or c.shareBps > 10000 then return "shareBps" end
+    if not whole(c.budget, 0) then return "budget" end
+    if not whole(c.minRoiBps, 0) then return "minRoiBps" end
+    if not whole(c.minProfit, 0) then return "minProfit" end
+    if not whole(c.maxCrafts, 1) then return "maxCrafts" end
+    if c.maxMs ~= nil and not whole(c.maxMs, 0) then return "maxMs" end
+    if c.feeBps ~= nil and (not whole(c.feeBps, 0) or c.feeBps > 10000) then return "feeBps" end
+end
+
+local function limit(value, ceiling)
+    return whole(value, 0) and math.min(value, ceiling) or ceiling
+end
+
+-- Sum P(D >= k) for each unit in the next batch. Keep log P(D = k)
+-- so that a large mean can recover from underflow at k = 0.
+local function choices(row, c, stock, result, options)
+    local mean = row.daily * c.shareBps / 10000 * result.hours / 24
+    if mean == 0 then return "no demand" end
+    if c.maxMs and not row.castMs then return "unknown duration" end
+    local maximum = math.min(c.maxCrafts, math.floor(c.budget / row.cost))
+    if maximum == 0 then return "budget" end
+    if c.maxMs and row.castMs > 0 then
+        maximum = math.min(maximum, math.floor(c.maxMs / row.castMs))
+        if maximum == 0 then return "time" end
+    end
+    for item, amount in pairs(row.materials) do
+        if stock[item] then maximum = math.min(maximum, math.floor(stock[item] / amount)) end
+    end
+    if maximum == 0 then return "material stock" end
+
+    local net = row.price * (10000 - result.feeBps) / 10000
+    local logP, logMean, survival, sold = -mean, math.log(mean), 1, 0
+    for n = 1, maximum do
+        if result.unitsLeft < row.yield then
+            result.limits.units = true
+            return "unit limit"
+        end
+        result.unitsLeft = result.unitsLeft - row.yield
+        local additional = 0
+        for k = (n - 1) * row.yield + 1, n * row.yield do
+            survival = math.max(0, survival - math.exp(logP))
+            additional = additional + survival
+            logP = logP + logMean - math.log(k)
+        end
+        sold = sold + additional
+        local spend, marginal = n * row.cost, additional * net - row.cost
+        local profit = sold * net - spend
+        -- Marginal sales and cumulative ROI can only decrease.
+        if profit <= 0 or marginal <= 0 then return "no additional profit" end
+        if marginal < c.minProfit then return "minimum profit" end
+        if profit * 10000 < c.minRoiBps * spend then return "minimum ROI" end
+        options[#options + 1] = {
+            recipe = row, batches = n, units = n * row.yield, sold = sold,
+            spend = spend, profit = profit, marginal = marginal, roi = profit / spend,
+            ms = row.castMs and n * row.castMs,
+        }
+    end
+end
+
+local function fits(option, stock, used, batches)
+    for item, amount in pairs(option.recipe.materials) do
+        if stock[item] and (used[item] or 0) + amount * batches > stock[item] then
+            return false
+        end
+    end
+    return true
+end
+
+local function reserve(option, used, batches)
+    for item, amount in pairs(option.recipe.materials) do
+        used[item] = (used[item] or 0) + batches * amount
+    end
+end
+
+local function prefer(a, b)
+    if a.profit ~= b.profit then return a.profit > b.profit end
+    local x, y = a.recipe, b.recipe
+    if x.id ~= y.id then return x.id < y.id end
+    if x.guid ~= y.guid then return x.guid < y.guid end
+    if x.profession ~= y.profession then return x.profession < y.profession end
+    return a.batches < b.batches
+end
+
+-- A large roster can exhaust the search before it revisits the first
+-- output. Seed it with a feasible plan ranked by profit per additional
+-- fraction of the available money and time, one marginal batch at a time.
+local function seed(groups, c, stock, result)
+    local ranked, used, chosen, ms = {}, {}, {}, 0
+    for _, group in ipairs(groups) do
+        for _, option in ipairs(group) do
+            local row = option.recipe
+            local weight = row.cost / c.budget
+            if c.maxMs and c.maxMs > 0 then weight = weight + row.castMs / c.maxMs end
+            option.score = option.marginal / weight
+            ranked[#ranked + 1] = option
+        end
+    end
+    table.sort(ranked, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        if a.batches ~= b.batches then return a.batches < b.batches end
+        return prefer(a, b)
+    end)
+    for _, option in ipairs(ranked) do
+        local row = option.recipe
+        local prior = chosen[row.output]
+        if ((not prior and option.batches == 1) or
+            (prior and prior.recipe == row and prior.batches + 1 == option.batches))
+            and result.spend + row.cost <= c.budget
+            and (not c.maxMs or ms + row.castMs <= c.maxMs)
+            and fits(option, stock, used, 1) then
+            chosen[row.output] = option
+            reserve(option, used, 1)
+            result.spend = result.spend + row.cost
+            ms = ms + (row.castMs or 0)
+        end
+    end
+    for _, group in ipairs(groups) do
+        local option = chosen[group[1].recipe.output]
+        if option then
+            result.rows[#result.rows + 1] = option
+            result.profit = result.profit + option.profit
+        end
+    end
+end
+
+-- Each level chooses one recipe and batch count for an output, or skips
+-- it. Use an explicit stack so a large roster cannot overflow the Lua stack.
+local function search(groups, c, stock, result, maxNodes)
+    if #groups > 1 and maxNodes > 0 then seed(groups, c, stock, result) end
+    local bound = { [#groups + 1] = 0 }
+    for i = #groups, 1, -1 do bound[i] = bound[i + 1] + groups[i][1].profit end
+    local used, best, count = {}, nil, #result.rows
+    local stack = {{ index = 0, spend = 0, ms = 0, profit = 0, count = 0 }}
+    while #stack > 0 do
+        local depth = #stack
+        local state, group = stack[depth], groups[depth]
+        state.index = state.index + 1
+        -- Allow for roundoff from summing the suffix in reverse order.
+        if not group or state.index > #group + 1 or state.profit + bound[depth] < result.profit * (1 - 1e-11) then
+            if state.choice then
+                reserve(state.choice, used, -state.choice.batches)
+            end
+            stack[depth] = nil
+        else
+            if result.nodes >= maxNodes then result.limits.nodes = true; break end
+            result.nodes = result.nodes + 1
+            local option = group[state.index]
+            local spend = state.spend + (option and option.spend or 0)
+            local ms = state.ms + (option and option.ms or 0)
+            local profit = state.profit + (option and option.profit or 0)
+            if spend <= c.budget and (not c.maxMs or ms <= c.maxMs)
+                and (not option or fits(option, stock, used, option.batches)) then
+                local child = { index = 0, spend = spend, ms = ms, profit = profit, choice = option,
+                    count = state.count, parent = state }
+                if option then
+                    reserve(option, used, option.batches)
+                    child.count = child.count + 1
+                    -- Every prefix is feasible if we skip all remaining outputs.
+                    if profit > result.profit or (profit == result.profit and child.count > count) then
+                        result.profit, result.spend, best, count = profit, spend, child, child.count
+                    end
+                end
+                stack[depth + 1] = child
+            end
+        end
+    end
+    if best then
+        result.rows = {}
+        while best do
+            if best.choice then result.rows[best.count] = best.choice end
+            best = best.parent
+        end
+    end
+end
+
+-- Rows are normalized in stable order by Market. Neither the rows nor the
+-- material availability supplied by the caller are mutated.
+function Planner.Solve(rows, controls, stock, limits)
+    local invalid = Planner.Validate(controls)
+    if invalid then return nil, invalid end
+    stock, limits = stock or {}, limits or {}
+    for _, count in pairs(stock) do
+        if not whole(count, 0) then return nil, "stock" end
+    end
+    local result = {
+        rows = {}, skipped = {}, limits = {}, nodes = 0, unitsLeft = limit(limits.units, 25000),
+        hours = 48, feeBps = controls.feeBps or 500, spend = 0, profit = 0, ms = 0,
+    }
+    local outputs, groups, reasons = {}, {}, {}
+    for _, row in ipairs(rows) do
+        local options = outputs[row.output] or {}
+        local previous = #options
+        local reason = choices(row, controls, stock, result, options)
+        if #options == previous then
+            reasons[row] = reason
+        elseif not outputs[row.output] then
+            outputs[row.output] = options
+            groups[#groups + 1] = options
+        end
+    end
+    for _, group in ipairs(groups) do table.sort(group, prefer) end
+    table.sort(groups, function(a, b) return prefer(a[1], b[1]) end)
+    search(groups, controls, stock, result, limit(limits.nodes, 30000))
+    local selected = {}
+    for _, option in ipairs(result.rows) do
+        selected[option.recipe.output] = option.recipe
+        result.ms = result.ms and option.ms and result.ms + option.ms
+    end
+    for _, row in ipairs(rows) do
+        if selected[row.output] ~= row then
+            local reason = reasons[row] or (selected[row.output] and "alternate source" or "not selected")
+            result.skipped[#result.skipped + 1] = { recipe = row, reason = reason }
+        end
+    end
+    result.remaining = controls.budget - result.spend
+    if result.spend > 0 then result.roi = result.profit / result.spend end
+    result.approximate = next(result.limits) ~= nil
+    if #result.rows == 0 then
+        result.empty = result.approximate and "search incomplete" or "no eligible profitable batches"
+    end
+    return result
+end
