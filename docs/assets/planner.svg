@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1032" height="688" viewBox="0 0 1032 688" role="img" aria-labelledby="title description">
+  <title id="title">WoW Prospect crafting plan illustration</title>
+  <desc id="description">Example with two saved professions, a shared 20 gold budget and a three-item plan. Send to TSM is disabled on stock TSM.</desc>
+  <defs>
+    <linearGradient id="frame" x2="0" y2="1">
+      <stop stop-color="#132832"/>
+      <stop offset="1" stop-color="#08161e"/>
+    </linearGradient>
+    <linearGradient id="button" x2="0" y2="1">
+      <stop stop-color="#9f4335"/>
+      <stop offset="1" stop-color="#601e1c"/>
+    </linearGradient>
+    <style>
+      text { font-family: 'Segoe UI', sans-serif; font-size: 15px; fill: #eef5f5 }
+      .section { fill: #ffd27b; font-size: 19px; font-weight: bold }
+      .mint { fill: #7ce0c7 }
+      .muted { fill: #afc5ce; font-size: 14px }
+      .label { fill: #f2cf86; font-size: 14px }
+      .dim { fill: #8ca3ac }
+      .key { font-weight: bold; font-size: 17px }
+      .line { stroke: #395660; fill: none }
+      .entry { fill: #08151d; stroke: #44626f }
+      .action { fill: url(#button); stroke: #b3875b }
+      .cell { fill: #19333e }
+    </style>
+    <g id="checked">
+      <rect width="17" height="17" rx="3" class="entry"/>
+      <path d="M3 9l4 4 8-10" fill="none" stroke="#7ce0c7" stroke-width="2.5"/>
+    </g>
+    <rect id="input" width="202" height="29" rx="4" class="entry"/>
+    <rect id="metric" width="129" height="62" rx="4" class="cell"/>
+  </defs>
+
+  <rect x="3" y="3" width="1026" height="682" rx="14" fill="url(#frame)" stroke="#518781" stroke-width="3"/>
+  <rect x="10" y="10" width="1012" height="668" rx="9" stroke="#34595c" fill="none"/>
+  <text x="32" y="48" class="section">WoW Prospect<tspan dx="14" class="mint">Crafting plan</tspan></text>
+  <text x="339" y="47" class="muted">Forecast uses original demand  ·  5% auction cut</text>
+  <rect x="789" y="24" width="206" height="34" rx="5" class="action"/>
+  <text x="892" y="46" text-anchor="middle">Snapshots &amp; reports</text>
+  <path class="line" d="M29 73H1003 M308 86V600 M29 614H1003"/>
+
+  <text x="33" y="109" class="section">Professions</text>
+  <text x="34" y="137" class="muted">2 selected  ·  complete snapshots</text>
+  <rect x="31" y="157" width="255" height="81" rx="5" class="cell"/>
+  <rect x="31" y="246" width="255" height="81" rx="5" class="cell"/>
+  <use href="#checked" x="44" y="171"/>
+  <use href="#checked" x="44" y="260"/>
+  <text x="73" y="185" class="key">Blacksmithing</text>
+  <text x="73" y="206" class="muted">Crafter A  ·  Offline</text>
+  <text x="73" y="225" class="mint">235 / 300</text>
+  <text x="73" y="274" class="key">Leatherworking</text>
+  <text x="73" y="295" class="muted">Crafter B  ·  Offline</text>
+  <text x="73" y="314" class="mint">233 / 300</text>
+  <text x="34" y="371" class="label">Inventory</text>
+  <text x="34" y="395" class="muted">TSM stock covers 6 units</text>
+  <text x="34" y="415" class="muted">across 2 planned items</text>
+  <text x="34" y="589" class="muted">Illustration  ·  Example values</text>
+
+  <text x="336" y="102" class="label">Market share (%)</text>
+  <text x="564" y="102" class="label">Gold to spend (g)</text>
+  <text x="792" y="102" class="label">Minimum ROI (%)</text>
+  <use href="#input" x="336" y="111"/><use href="#input" x="564" y="111"/><use href="#input" x="792" y="111"/>
+  <text x="347" y="131">1</text><text x="575" y="131">20g</text><text x="803" y="131">15</text>
+  <text x="336" y="166" class="label">Min. profit / craft (s)</text>
+  <text x="564" y="166" class="label">Crafts / recipe (max)</text>
+  <text x="792" y="166" class="label">Total minutes (max)</text>
+  <use href="#input" x="336" y="175"/><use href="#input" x="564" y="175"/><use href="#input" x="792" y="175"/>
+  <text x="347" y="195">1s</text><text x="575" y="195">100</text><text x="803" y="195">60</text>
+  <text x="336" y="232" class="label">Selling days</text>
+  <rect x="336" y="241" width="100" height="29" rx="4" class="entry"/>
+  <text x="347" y="261">2</text>
+  <rect x="463" y="226" width="17" height="17" rx="3" class="entry"/>
+  <rect x="463" y="253" width="17" height="17" rx="3" class="entry"/>
+  <text x="489" y="240">Round up demand</text>
+  <text x="489" y="267">Speculative stock</text>
+  <rect x="844" y="230" width="151" height="40" rx="5" class="action"/>
+  <text x="919" y="256" text-anchor="middle" class="key">Calculate</text>
+  <text x="336" y="305" class="mint">3 recipes  ·  23 batches  ·  23 units  ·  Search completed</text>
+  <use href="#metric" x="336" y="320"/><use href="#metric" x="469" y="320"/><use href="#metric" x="602" y="320"/>
+  <use href="#metric" x="735" y="320"/><use href="#metric" x="868" y="320"/>
+  <g text-anchor="middle">
+    <text x="400" y="342" class="muted">Spend</text><text x="400" y="368" class="key">12g 50s</text>
+    <text x="533" y="342" class="muted">Remaining</text><text x="533" y="368" class="key">7g 50s</text>
+    <text x="666" y="342" class="muted">Expected profit</text><text x="666" y="368" class="mint key">4g 75s</text>
+    <text x="799" y="342" class="muted">ROI</text><text x="799" y="368" class="mint key">38.0%</text>
+    <text x="932" y="342" class="muted">Craft time</text><text x="932" y="368" class="key">3m 10s</text>
+  </g>
+  <text x="336" y="418" class="key mint">Plan</text><text x="412" y="418" class="muted">Skipped</text>
+  <text x="346" y="451" class="label">Recipe</text>
+  <g text-anchor="end">
+    <text x="638" y="451" class="label">Crafts / Units</text><text x="743" y="451" class="label">Cost</text>
+    <text x="854" y="451" class="label">Profit</text><text x="987" y="451" class="label">Pending / Add</text>
+  </g>
+  <rect x="336" y="461" width="661" height="37" rx="3" class="cell"/>
+  <rect x="336" y="543" width="661" height="37" rx="3" class="cell"/>
+  <text x="346" y="485">Dense Grinding Stone</text><text x="346" y="526">Heavy Sharpening Stone</text><text x="346" y="567">Fine Leather Belt</text>
+  <g text-anchor="end">
+    <text x="638" y="485">12 / 12</text><text x="743" y="485">6g</text><text x="854" y="485" class="mint">2g 10s</text><text x="987" y="485">2 / +10</text>
+    <text x="638" y="526">8 / 8</text><text x="743" y="526">3g 50s</text><text x="854" y="526" class="mint">1g 15s</text><text x="987" y="526">0 / +8</text>
+    <text x="638" y="567">3 / 3</text><text x="743" y="567">3g</text><text x="854" y="567" class="mint">1g 50s</text><text x="987" y="567">1 / +2</text>
+  </g>
+  <text x="34" y="652" class="muted">Queue comparison  ·  Read-only with stock TSM</text>
+  <rect x="662" y="628" width="161" height="36" rx="5" class="action"/>
+  <rect x="835" y="628" width="161" height="36" rx="5" class="entry"/>
+  <text x="742" y="651" text-anchor="middle">Check TSM</text>
+  <text x="915" y="651" text-anchor="middle" class="dim">Send to TSM</text>
+</svg>

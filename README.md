@@ -1,33 +1,69 @@
-# WoW Prospect Addon
+# WoW Prospect
 
-Plan a profitable crafting session across your WoW Forever characters and compare the plan with TradeSkillMaster (TSM). This project brings the planning rules from [WoW Prospect](https://github.com/Fernando3161/wow-prospect) into the game.
+**Crafting plans for World of Warcraft Forever.** Choose professions across your characters, set a budget and a time limit, and see which recipes are expected to earn the most gold. Prospect uses TradeSkillMaster (TSM) prices, sales volume and inventory to build a single plan, even when your crafters are offline.
 
-**Phase 5 · Queue testing.** Open `/wowprospect`, select saved professions and click **Calculate**. The planner accounts for TSM-tracked personal stock and auctions before reallocating gold and time. Hover over a recipe to see the breakdown. Choose **Check TSM** to [compare the plan with TSM](docs/phase5.md). Stock TSM supports the comparison. The [private experiment](docs/phase5.md#private-queue-test) enables **Send to TSM** only after every row passes and there are batches to add.
+[**Download WoW Prospect v1.0.0**](https://github.com/Fernando3161/wow-prospect-addon/releases/download/v1.0.0/WoWProspect-1.0.0.zip) · [Release notes](https://github.com/Fernando3161/wow-prospect-addon/releases/tag/v1.0.0) · [Installation](docs/phase6.md) · [Testing](docs/testing.md) · [MIT license](LICENSE)
 
-Try a longer selling window for equipment, or enable [rounding and speculative stock](docs/phase4.md#slow-selling-items). Hover over planned and skipped recipes to inspect demand. See the [Forever test checklist](docs/phase4.md).
+[![Test addon](https://github.com/Fernando3161/wow-prospect-addon/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Fernando3161/wow-prospect-addon/actions/workflows/test.yml)
 
-The shorter `/prospect` works when free. FlenTools uses that command for its overlay. Use `/wowprospect snapshots` to browse saved recipes and balances, or `/wowprospect diag` for the original chat diagnostics. See the [calculation engine](docs/phase3.md) and [phase log](docs/STATUS.md).
+> [!IMPORTANT]
+> **Stock TSM supports planning and read-only queue comparison.** Direct **Send to TSM** requires a separate private modification to TSM v4.15.15. The ZIP contains only WoW Prospect. It neither installs nor distributes that modification. [See the compatibility notes](docs/tsm.md#installation-and-queue-support).
 
-## Planned workflow
+![Example crafting plan with two offline professions, shared limits, expected profit and a read-only TSM queue comparison](docs/assets/planner.svg)
 
-1. Type `/prospect` or `/wowprospect` on any character. Choose characters and professions from the account's saved snapshots, including offline crafters. Check when each character's gold and recipes were last seen.
-2. Set market share, gold to spend, minimum ROI, minimum profit per craft, maximum crafts per recipe and total crafting minutes.
-3. Review the recommended batches, expected profit, spend and time. See why recipes were skipped.
-4. Choose **Check TSM** to compare the plan with the native Crafting Queue. Only the private test installation supports **Send to TSM**. You still decide when to buy and craft.
+*Illustration of the planner using sample values. The in-game appearance may vary.*
 
-Prospect keeps a snapshot for every character on the account, covering every profession and all recipes that character knows how to craft. Any character can open the planner, even one with no professions.
+## Install
 
-## Requirements and delivery
+1. Install **TradeSkillMaster** and **TradeSkillMaster_AppHelper** for Forever. Sync your realm with the [TSM Desktop App](https://www.tradeskillmaster.com/).
+2. Close WoW. Download [`WoWProspect-1.0.0.zip`](https://github.com/Fernando3161/wow-prospect-addon/releases/download/v1.0.0/WoWProspect-1.0.0.zip) from Releases. GitHub's automatic source archives contain the whole development repository.
+3. Extract the ZIP into `_forever_/Interface/AddOns/`. The manifest should be at `AddOns/WoWProspect/WoWProspect.toc`.
+4. Enable WoW Prospect on the character screen. In game, run `/wowprospect version` and confirm **1.0.0**. Run `/wowprospect diag` to check dependencies.
 
-WoW Forever, TradeSkillMaster, TradeSkillMaster_AppHelper and a synced TSM Desktop App are required. The initial data source is TSM. No separate Prospect website session is planned.
+The reference setup is Forever **1.60.1** (interface **16001**), TSM **v4.15.15** and AppHelper **v4.15.1**. Other client or TSM versions have not been verified. See [upgrades, rollback and troubleshooting](docs/phase6.md).
 
-The ZIP extracts into `_forever_/Interface/AddOns/`, with `WoWProspect/WoWProspect.toc` directly underneath. It contains only Prospect. **Send to TSM is unavailable with stock TSM v4.15.15.** See [installation and queue support](docs/tsm.md#installation-and-queue-support) for what works with the ZIP and what to check after updates.
+## Make your first plan
 
-## Project guide
+1. Log into each crafter once. Open each relevant profession and wait for its scan to finish. Check **Snapshots & reports** for complete scans. Repeat after learning recipes.
+2. On any character, type `/prospect` or `/wowprospect`. Select the saved professions you want to include. Their owners can remain offline with profession windows closed.
+3. Enter your market share, selling days, gold budget, minimum ROI, minimum profit per craft, recipe cap and total crafting minutes. Leave rounding and speculative stock off for a first run.
+4. Click **Calculate**. Hover over recipes to inspect demand, prices, stock and expected sales. **Skipped** explains exclusions. **Approximate** means the bounded search stopped before proving the best combination.
+5. Click **Check TSM** to compare pending batches and materials. With stock TSM, use the results to review and update your queue manually in TSM. Prospect never buys, crafts, posts or mails goods automatically.
 
-- [Player workflow and character data](docs/product.md)
-- [Planning rules and worked example](docs/optimizer.md)
-- [TSM inspection and feasibility test](docs/tsm.md)
-- [Phase goals and pass criteria](docs/project_plan.md)
-- [Current status and evidence](docs/STATUS.md)
-- [Development instructions](AGENTS.md)
+### Read the quantities
+
+If the target is three axes and TSM sees one in your bags and one at auction, only one remains to craft. If one is already queued, **Pending / Add** shows `1 / +0`. Inventory uses TSM-tracked bags, personal banks, mail and player auctions across tracked characters. Stale alt data can change the recommendation.
+
+A craft is one batch. Five crafts that yield two items each produce ten units. Profit estimates assume a 5% auction cut and exclude lost deposits. Regional sales volume is an estimate of demand. Actual sales can differ.
+
+### Slow-selling equipment
+
+- **Selling days** changes how long you expect to wait for sales.
+- **Round up demand** lets a fractional estimate such as 0.8 compete as one unit during selection. The displayed forecast still uses 0.8.
+- **Speculative stock** reserves a limited share of your budget for items that meet your profit and ROI thresholds if all units sell. Expected profit within the selling window can be negative.
+
+[Planning model and example](docs/optimizer.md) · [Controls and snapshots](docs/product.md) · [Inventory and queue behavior](docs/phase5.md#finished-inventory)
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `/wowprospect` | Toggle the planner. The shorter `/prospect` works when another addon has not claimed it. |
+| `/wowprospect snapshots` | Inspect saved professions, recipes, scan dates and balances. |
+| `/wowprospect version` | Show the installed version and snapshot startup status. |
+| `/wowprospect diag` | Check the client, TSM, AppHelper and queue support. |
+| `/wowprospect 6338` | Run diagnostics for a numeric item ID. |
+
+## Development and support
+
+- [Build, test and contribute](docs/testing.md) · [Release history](docs/changelog.md) · [Verification record](docs/STATUS.md)
+- [Project plan](docs/project_plan.md) · [TSM compatibility](docs/tsm.md) · [Measure a batch against its forecast](docs/field_test.md)
+- [Report an issue](https://github.com/Fernando3161/wow-prospect-addon/issues/new) with versions, reproduction steps and redacted diagnostics. Keep character names, balances, SavedVariables and TSM files private.
+
+## Author and license
+
+**Fernando Penaherrera** · [GitHub](https://github.com/Fernando3161) · [Instagram @Fernando.3161](https://www.instagram.com/Fernando.3161/)
+
+WoW Prospect brings the [WoW Prospect web planner](https://github.com/Fernando3161/wow-prospect) into the game. The original addon code and documentation are available under the [MIT License](LICENSE).
+
+This independent project is unaffiliated with Blizzard Entertainment and TradeSkillMaster. Their products, names and assets remain subject to their own terms. Market forecasts do not guarantee a profit.

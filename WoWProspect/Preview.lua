@@ -186,7 +186,7 @@ function Preview.Report(plan)
     end
     for _, row in ipairs(plan.skipped) do reasons[row.reason] = (reasons[row.reason] or 0) + 1 end
     local lines = {
-        "WoW Prospect   /   Phase 5 queue check   /   Read-only preview",
+        "WoW Prospect   /   Read-only preview",
         ("%d days   •   Round up %s   •   Speculative stock %s"):format(
             plan.hours / 24, plan.roundUp and "on" or "off", plan.speculative and "on" or "off"),
         ("%d recipes   •   %d batches   •   %d units   •   %d skipped"):format(

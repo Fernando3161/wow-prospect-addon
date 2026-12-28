@@ -1,7 +1,8 @@
 ## Interface: 16001
 ## Title: WoW Prospect
+## Author: Fernando Penaherrera
 ## Notes: Crafting previews with offline profession snapshots and read-only TSM prices.
-## Version: 0.5.1-alpha.1
+## Version: 1.0.0
 ## SavedVariables: WoWProspectDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper
 

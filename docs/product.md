@@ -1,5 +1,7 @@
 # Player workflow and data
 
+> **v1.0.0 scope** — This document describes the intended workflow. The public release supports planning and queue comparison. All references to sending require a separate private TSM integration. See [installation and limitations](phase6.md).
+
 ## One session across characters
 
 Open `/prospect` on any character with profession windows closed. Use `/wowprospect` if another addon already owns the shorter command. Choose any combination of characters and professions in the same market, check when their snapshots were updated, and calculate one plan for the selection. The active character can have no professions. All selected crafters can remain offline throughout planning and queueing.
@@ -45,7 +47,7 @@ Create or refresh the character record on login. Populate it as verified data be
 
 Prefer discovery with windows closed. If the client requires an initial scan, show what is missing and how to refresh it. Preserve the last complete list through partial reads. Remove obsolete recipes or dropped professions only after confirmed changes. Never infer learned recipes from class or skill. Planning and sending from saved data must work with profession windows closed.
 
-## Proposed first-release conventions
+## First-release conventions
 
 - Start with the active character's current gold as the spendable amount. Display alt gold separately. Allow an explicit shared budget up to the selected characters' recorded funds, with a warning when it depends on offline gold. Prospect never transfers money.
 - Use the web planner's 48-hour default selling window. Allow a different number of selling days independently of crafting time. Offer optional [rounding and speculative stock](phase4.md#slow-selling-items), both off by default. Keep the original demand forecast visible for these choices.
