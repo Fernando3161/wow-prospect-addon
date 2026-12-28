@@ -1,5 +1,21 @@
 # Phase status
 
+## PHASE-6 · Package and verify
+
+2026-12-28 · `phase/06-package-and-verify` from `562ab7a` · [Release issue #11](https://github.com/Fernando3161/wow-prospect-addon/issues/11). Owner authorized the PR, merge and v1.0.0 planner release.
+
+**Goal and scope** — publish the planner and read-only queue comparison with a versioned ZIP, SHA-256, license, author credit, installation and testing guides. Verify the final artifact against the merged source and keep the private TSM integration outside the distribution. Preserve the approved planner, account settings and queue behavior.
+
+**GATE-6** requires a clean extraction containing only Prospect, verified manifest, load order and SHA-256, then Forever checks with stock dependencies for launch, persistence, offline planning and an idempotent native send with profession windows closed. Personal adapter results are separate evidence.
+
+**VERIFY-6 · Release packaging PASS.** Ran `python -B tools/package.py` and `python -B tools/test.py`. The final `WoWProspect-1.0.0.zip` has SHA-256 `c060319f9d6d0f012ff243fb20a16f1c25857d9fbc9ccbb541abb6ba056f22f9`. The public package adds author and MIT license notices to the local candidate (previous SHA-256 `06052eadb57eeead9268578bb8b735d4b704b45c2bea4395a0424c1cc1b4d91a`). Verified interface 16001, author, license, version, SavedVariables, dependencies, exact load order, CRC and clean extraction. Only the manifest and ten Lua files were present under `WoWProspect/`. All eight `tests/*.lua` suites passed with separate Lupa Lua 5.1 runtimes using the extracted folder as working directory.
+
+**VERIFY-6 · Private backup audit PASS (2026-12-28).** A fresh export of the local recovery tag passed the sealed manifest check. All 763 installed TSM v4.15.15 files matched the working backup byte for byte. Only `App/API.lua` differed from the reconstructed original, by exactly one copy of the recorded adapter. The four static AppHelper files and all eleven installed Prospect hotfix files matched. Isolated rebuild, reapplication and rollback passed for both archived Prospect versions. The 1.0.0 candidate is separate from the backup and retains the same queue adapter interface. All eight candidate suites and the synthetic TSM queue test passed, including zero additions after queue reload. No game files or backups were changed.
+
+**GATE-6 BLOCKED for standalone sending.** The owner approved release of the planner and read-only queue checks. The [Forever checklist](phase6.md#in-game-verification) remains unconfirmed on the final ZIP. Stock TSM v4.15.15 lacks a verified standalone writer. The earlier personal integration test does not fulfill this gate. The [field test](field_test.md) measures sales separately.
+
+Changed paths include `WoWProspect/{WoWProspect.toc,Main.lua,Preview.lua}` (metadata, license and headings), `tools/{package,test}.py`, `.github/workflows/test.yml`, `.gitignore`, `README.md`, `LICENSE`, `docs/assets/planner.svg` and the installation, testing, changelog, field test, product and status documents under `docs/`. Generated files stay under ignored `dist/`.
+
 ## PHASE-0 · Documentation
 
 2026-12-27 · Local branch `phase/00-documentation` · **GATE-0 PASS** · Owner approved the local merge and Phase 1 in the project conversation.
