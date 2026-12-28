@@ -1,6 +1,6 @@
 # Phase 5 · Native queue investigation
 
-The local build is `dist/WoWProspect-0.5.0-alpha.3.zip`. The ZIP alone supports the read-only part of the [standalone queue test](tsm.md#standalone-queue-test). The [native send gate](project_plan.md#phase-5--fill-the-native-crafting-queue) remains blocked for stock TSM. The private test below uses a separately approved personal modification.
+The local build is `dist/WoWProspect-0.5.1-alpha.1.zip`. It includes the [window and account settings hotfix](product.md#controls). The ZIP alone supports the read-only part of the [standalone queue test](tsm.md#standalone-queue-test). The [native send gate](project_plan.md#phase-5--fill-the-native-crafting-queue) remains blocked for stock TSM. The private test below uses a separately approved personal modification.
 
 ## Finished inventory
 
@@ -12,7 +12,7 @@ Hover over a row to compare the original target with **TSM owned** and **AH**. T
 
 ## Test on Forever
 
-1. Start Forever with TSM v4.15.15 and AppHelper enabled. Confirm `/wowprospect version` reports `0.5.0-alpha.3`. Leave profession windows closed.
+1. Start Forever with TSM v4.15.15 and AppHelper enabled. Confirm `/wowprospect version` reports `0.5.1-alpha.1`. Leave profession windows closed.
 2. Run `/wowprospect`, select an offline character's complete profession and calculate a nonempty plan. Ideally include a recipe that is absent from the queue. An empty TSM queue is fine. Leave existing work in place.
 3. Click **Check TSM**. Wait for the selected report and press Ctrl+C. The summary includes counts by result with an example recipe ID. **Back** returns to the preview. Hover over each planned row for its result. **Copy summary** will include the check until the plan changes.
 4. Compare a stocked output against TSM's personal inventory and auction counts. Check the original target, remaining whole batches and any pending quantity. Confirm the TSM queue stayed unchanged. Report the copied summary and any errors.

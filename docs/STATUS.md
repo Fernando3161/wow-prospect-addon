@@ -218,3 +218,27 @@ Changed paths include `WoWProspect/{Market,Planner,Panel,Preview}.lua`, the mani
 **GATE-5 · Standalone — BLOCKED.** The [working private integration](phase5.md#private-queue-test) depends on the separately installed TSM v4.15.15 adapter. The Prospect ZIP alone cannot submit to stock TSM.
 
 Changed paths include `WoWProspect/{Main,Panel,Preview,QueueCheck}.lua`, the manifest, `tests/{phase4,phase5_send}.lua`, README and `docs/{phase5,project_plan,tsm,STATUS}.md`.
+
+## PHASE-5 hotfix · Window order and account settings
+
+2026-12-28 · `hotfix/phase-5-window-and-settings` from `24a8052`. Let the planner and snapshot viewer stack like ordinary windows. Remember valid planner fields and switches across account characters. Preserve automatic budgeting until a budget is entered manually. Keep selections, previews and queue checks session-only.
+
+**GATE-5 hotfix** · Verify settings across simulated logins, invalid edits, automatic and manual budgets, and unchanged snapshots. Check both panels use the normal top-level window behavior. In Forever, overlap Prospect and TSM, alternate clicks, then verify the saved controls after reload and character switching.
+
+**VERIFY-5 hotfix · Local PASS.** Inspected TSM's application frame with `rg`. Both Prospect windows now use normal medium strata, top-level click behavior and raise on open. Account settings live at `WoWProspectDB.plannerSettings`. All eight Lua 5.1 suites passed via `python -B` with Lupa in the workspace, a clean ZIP extraction and the installed copy. Synthetic tests checked both window configurations, all nine fields and three switches across characters in different markets, invalid settings, automatic budgets and unchanged market snapshots.
+
+Verified the previous files against alpha.3 and saved them under `dist/rollback-before-0.5.1-alpha.1/`. Updated only the four changed files in WoWProspect. All eleven installed files matched `dist/WoWProspect-0.5.1-alpha.1.zip` (SHA-256 `cf134c0280bf79112fcd31caabc4e63a1480b05987296fcf33dd7fce3e45d104`). No changes to TSM or saved data files.
+
+**GATE-5 hotfix · Owner review approved** on 2026-12-28 for window stacking and account-wide planner settings ([issue #9](https://github.com/Fernando3161/wow-prospect-addon/issues/9)). Individual live test steps were not reported separately. Before merging, all eight Lua 5.1 suites passed again and all eleven installed Prospect files matched the 0.5.1-alpha.1 ZIP byte for byte.
+
+Changed paths include `WoWProspect/{Panel,Preview,Viewer}.lua`, the manifest, `tests/{phase2,phase4}.lua` and `docs/{product,phase5,STATUS}.md`.
+
+### VERIFY-5 · Installation documentation
+
+2026-12-28 · **PASS** for local documentation checks. Updated README and [TSM installation and queue support](tsm.md#installation-and-queue-support) to distinguish the ZIP from the private installation. Reviewed the installed v4.15.15 license and kept the personal maintenance guide in an ignored directory. Verified exclusions with `git check-ignore` and confirmed the ZIP contains only the manifest and ten Prospect Lua files. The read-only compatibility check detected the existing private adapter. Staged tests passed for application, reapplication, rollback and rejection of changed files and versions. No installed files changed during this review.
+
+### VERIFY-5 · Private reproducibility
+
+2026-12-28 · `hotfix/phase-5-window-and-settings`. Preserve the owner's original and working versions privately, identify exact changes, distinguish the live-tested build from the current hotfix and validate a cold rebuild and rollback using isolated copies. Require byte-for-byte matches and reject unknown inputs. Keep all private artifacts and instructions out of Git and the addon ZIP.
+
+**PASS for private code recovery.** The original changed file came from the pre-change backup. The other files in the baseline were reconstructed from the installed build. An isolated copy reproduced all 763 working files via two independent methods and restored the baseline byte for byte. All eight Lua suites and the synthetic adapter tests passed with each of the two preserved Prospect builds. Changed dependencies and damaged recovery inputs were rejected. A separate read-only audit matched the installed tree. The private maintenance guide records the recovery manifest fingerprint. This check involved no live edits, real character data, queue changes or distribution.

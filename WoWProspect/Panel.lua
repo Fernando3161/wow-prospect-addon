@@ -7,6 +7,39 @@ local roundUp, speculative = false, false
 local rosterSize, pageSize = 7, 4
 local gold, mint, muted, red = "|cffffd37e", "|cff56dec0", "|cff9eb4c2", "|cffff917c"
 
+-- Settings belong to the account, outside the per-market character rosters.
+local function restoreSettings()
+    local db = Prospect.session and Prospect.session.db
+    if not db then return end
+    local saved = type(db.plannerSettings) == "table" and db.plannerSettings or {}
+    ui.settingsDB = db
+    shared = saved.sharedFunds == true
+    roundUp = saved.roundUp == true
+    speculative = saved.speculative == true
+    for _, field in ipairs(Preview.fields) do
+        local key = field[1]
+        local valid = Preview.ValidSetting(key, saved[key])
+        ui.fields[key]:SetText(valid and saved[key] or field[3])
+        if key == "budget" then ui.editedBudget = valid end
+    end
+end
+
+local function saveSettings()
+    local db = ui.settingsDB
+    if not db then return end
+    local saved = type(db.plannerSettings) == "table" and db.plannerSettings or {}
+    saved.sharedFunds, saved.roundUp, saved.speculative = shared, roundUp, speculative
+    for key, box in pairs(ui.fields) do
+        local text = box:GetText()
+        if key == "budget" and (not ui.editedBudget or text:match("^%s*$")) then
+            saved.budget = nil
+        elseif Preview.ValidSetting(key, text) then
+            saved[key] = text
+        end
+    end
+    db.plannerSettings = saved
+end
+
 local function stamp(t)
     return t and date("%d %b %H:%M", t) or "never"
 end
@@ -411,6 +444,7 @@ end
 
 local function calculate()
     if job then reset("Calculation canceled."); return end
+    saveSettings()
     reset()
     if ui.selected == 0 then return fail("Select at least one fully scanned profession.") end
     local values = {}
@@ -530,7 +564,8 @@ local function createPanel()
     ui:SetSize(1000, 722)
     ui:SetScale(math.min(1, (UIParent:GetWidth()-20)/1000, (UIParent:GetHeight()-20)/722))
     ui:SetPoint("CENTER")
-    ui:SetFrameStrata("DIALOG")
+    ui:SetFrameStrata("MEDIUM")
+    ui:SetToplevel(true)
     ui:SetClampedToScreen(true)
     ui:SetMovable(true)
     ui:EnableMouse(true)
@@ -630,7 +665,10 @@ local function createPanel()
     ui.send = button("Send to TSM", 824, 677, 148, function() checkQueue(true) end)
     ui.send:Disable()
     ui:SetScript("OnUpdate", update)
+    ui:RegisterEvent("PLAYER_LOGOUT")
+    ui:SetScript("OnEvent", saveSettings)
     ui:SetScript("OnHide", function()
+        saveSettings()
         for _, box in pairs(ui.fields) do box:ClearFocus() end
         plan, job, recheck, queueCheck = nil, nil, nil, nil
     end)
@@ -638,6 +676,10 @@ end
 
 function Prospect.RefreshPanel()
     if not ui or not ui:IsShown() then return end
+    if not ui.settingsDB and Prospect.session then
+        restoreSettings()
+        return changeSelection()
+    end
     roster()
     if job or plan then reset(gold .. "Character data refreshed. Calculate again.") else results() end
 end
@@ -654,6 +696,8 @@ function Prospect.TogglePanel(startup, snapshots)
     if snapshots then return Prospect.ToggleViewer(startup) end
     if not ui then createPanel() end
     ui.startup = startup
+    restoreSettings()
     ui:Show()
+    ui:Raise()
     changeSelection()
 end

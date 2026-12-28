@@ -152,7 +152,8 @@ local function createPanel()
     panel = CreateFrame("Frame", "WoWProspectViewer", UIParent, "BackdropTemplate")
     panel:SetSize(610, 470)
     panel:SetPoint("CENTER")
-    panel:SetFrameStrata("DIALOG")
+    panel:SetFrameStrata("MEDIUM")
+    panel:SetToplevel(true)
     panel:SetClampedToScreen(true)
     panel:SetMovable(true)
     panel:EnableMouse(true)
@@ -222,5 +223,6 @@ function Prospect.ToggleViewer(startup)
     panel.startup = startup
     copying = false
     panel:Show()
+    panel:Raise()
     render()
 end

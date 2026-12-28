@@ -1,6 +1,6 @@
 # WoW Prospect Addon
 
-Plan a profitable crafting session across your WoW Forever characters and send the batches to TradeSkillMaster (TSM). This project brings the planning rules from [WoW Prospect](https://github.com/Fernando3161/wow-prospect) into the game.
+Plan a profitable crafting session across your WoW Forever characters and compare the plan with TradeSkillMaster (TSM). This project brings the planning rules from [WoW Prospect](https://github.com/Fernando3161/wow-prospect) into the game.
 
 **Phase 5 · Queue testing.** Open `/wowprospect`, select saved professions and click **Calculate**. The planner accounts for TSM-tracked personal stock and auctions before reallocating gold and time. Hover over a recipe to see the breakdown. Choose **Check TSM** to [compare the plan with TSM](docs/phase5.md). Stock TSM supports the comparison. The [private experiment](docs/phase5.md#private-queue-test) enables **Send to TSM** only after every row passes and there are batches to add.
 
@@ -13,7 +13,7 @@ The shorter `/prospect` works when free. FlenTools uses that command for its ove
 1. Type `/prospect` or `/wowprospect` on any character. Choose characters and professions from the account's saved snapshots, including offline crafters. Check when each character's gold and recipes were last seen.
 2. Set market share, gold to spend, minimum ROI, minimum profit per craft, maximum crafts per recipe and total crafting minutes.
 3. Review the recommended batches, expected profit, spend and time. See why recipes were skipped.
-4. Choose **Send to TSM** once to fill the native Crafting Queue across the selected professions. No character switching, open profession window or per-profession paste should be needed to plan or queue. You still decide when to buy and craft.
+4. Choose **Check TSM** to compare the plan with the native Crafting Queue. Only the private test installation supports **Send to TSM**. You still decide when to buy and craft.
 
 Prospect keeps a snapshot for every character on the account, covering every profession and all recipes that character knows how to craft. Any character can open the planner, even one with no professions.
 
@@ -21,7 +21,7 @@ Prospect keeps a snapshot for every character on the account, covering every pro
 
 WoW Forever, TradeSkillMaster, TradeSkillMaster_AppHelper and a synced TSM Desktop App are required. The initial data source is TSM. No separate Prospect website session is planned.
 
-The ZIP extracts into `_forever_/Interface/AddOns/`, with `WoWProspect/WoWProspect.toc` directly underneath. It contains only Prospect. Standalone queue writes remain **blocked** on stock TSM v4.15.15. The owner's separate local TSM change is excluded from distribution.
+The ZIP extracts into `_forever_/Interface/AddOns/`, with `WoWProspect/WoWProspect.toc` directly underneath. It contains only Prospect. **Send to TSM is unavailable with stock TSM v4.15.15.** See [installation and queue support](docs/tsm.md#installation-and-queue-support) for what works with the ZIP and what to check after updates.
 
 ## Project guide
 
