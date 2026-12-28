@@ -18,7 +18,7 @@ local function ensureSession()
 end
 
 local function buildInfo()
-    return "Phase 2 / " .. version("WoWProspect") .. " / " ..
+    return "Phase 3 / " .. version("WoWProspect") .. " / " ..
         (startupMessage or (Prospect.session and "snapshots ready" or "snapshots pending"))
 end
 
@@ -47,7 +47,7 @@ local function run(message)
     if input == "" then
         ensureSession()
         if type(Prospect.ToggleViewer) ~= "function" then
-            emit("Snapshot panel missing. Fully exit WoW and restart with the complete Phase 2 folder.")
+            emit("Snapshot panel missing. Fully exit WoW and restart with the complete addon folder.")
             return
         end
         Prospect.ToggleViewer(buildInfo())

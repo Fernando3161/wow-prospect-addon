@@ -83,4 +83,31 @@ Fernando requested this phase independently of native queue writes. Capture each
 | Alpha 3 persistence and recipe verification | PASS for saved data. The offline snapshot was unchanged across consecutive saves. All five skills and 216 recipe counts matched the report, all 12 selected IDs matched, and the complete ID sets agreed with TSM for each profession. The active source had no visible IDs. |
 | [In-game acceptance](phase2.md) | Remaining check: compare each saved list with the character's unfiltered learned recipes in the profession UI. For initial capture, open each profession once to establish a complete list. The offline test confirms subsequent access with windows closed. |
 
-Changed paths include `WoWProspect/{Main,Scanner,Snapshots,Viewer}.lua`, `WoWProspect/WoWProspect.toc`, `tests/phase1.lua`, `tests/phase2.lua`, `README.md`, `docs/phase1.md`, `docs/phase2.md` and this log. Phase 3 has not started.
+Changed paths include `WoWProspect/{Main,Scanner,Snapshots,Viewer}.lua`, `WoWProspect/WoWProspect.toc`, `tests/phase1.lua`, `tests/phase2.lua`, `README.md`, `docs/phase1.md`, `docs/phase2.md` and this log.
+
+Published `4af594c` on the Phase 2 branch. [PR #2](https://github.com/Fernando3161/wow-prospect-addon/pull/2) merged it to `main` as `d5ee853`. Verified both remote heads and identical trees locally.
+
+## PHASE-3 · Calculate a constrained plan
+
+2026-12-27 · Branch `phase/03-crafting-optimizer` from `d5ee853` · **GATE-3 PASS** for the local calculation gate
+
+2026-12-28 · Owner accepted Phase 3 and requested publication and merge to `main`. See [issue #3](https://github.com/Fernando3161/wow-prospect-addon/issues/3).
+
+Normalize TSM quotes for selected saved professions and maximize expected profit under the [planning rules](optimizer.md). Keep calculations separate from frames, saved data changes and queue operations.
+
+**GATE-3** requires the worked example, an exhaustive two-profession comparison, all six controls and exact threshold equality, shared spend and time, multi-output and duplicate ownership, missing inputs, unknown duration under a cap, no profitable choices and explicit reporting of a bounded search.
+
+### VERIFY-3
+
+| Check | Result |
+|---|---|
+| Lua 5.1 through temporary Lupa with `python -`, running `tests/phase1.lua`, `tests/phase2.lua` and `tests/phase3.lua` in separate runtimes | PASS. Existing diagnostics, snapshots and viewer still load from the manifest. The new suite runs independently of frames. |
+| Worked example and six controls | PASS. Two batches cost 440c, take 40 seconds and yield 945.725924c expected profit. A 439c budget or one-craft cap gives one batch. Exact thresholds pass. The third marginal batch passes at 87c and fails at 88c. |
+| Independent exhaustive enumeration in `tests/phase3.lua` | PASS. All 120 two-profession budget, time and shared stock combinations matched, including a two-unit output. Separate checks cover fractional share, ties, duplicate ownership, alternate recipes, unknown duration, missing quotes, zero demand, no profit and incomplete searches. |
+| Additional inline Python enumeration against Lua 5.1 | PASS. Seed 301, 500 generated cases with five recipe variants over three outputs. Full results matched exhaustive profit. One-node runs stayed within spend and time. |
+| Installed TSM v4.15.15 source inspection and mock pricing | `App/API.lua` confirms custom price signatures. `LibTSMService/Source/Crafting/Internal/Cost.lua` divides by expected yield. The adapter compares the item reference against the rounded recipe unit cost. Checked the binding field in `LibTSMWoW/Source/API/Item.lua`. |
+| Read-only snapshot replay through Lua 5.1 with synthetic quotes, binding and funds | Both runs accounted for all 216 saved recipes plus an unscanned profession marker. Recomputed spend, time, profit and unique outputs agreed. Both hit 30,000 search choices and were marked approximate. The tighter simulation improved from about 99,011c to 103,577c expected profit after adding the initial marginal ranking. These are synthetic values. |
+
+Changed paths are `WoWProspect/{Planner,Market,Main}.lua`, `WoWProspect/WoWProspect.toc`, `tests/phase3.lua`, `README.md`, [phase3.md](phase3.md) and this log.
+
+The [calculation contract](phase3.md) uses a provisional 5% cut and 48-hour horizon. Live quote coverage, tooltip comparisons, binding behavior and client responsiveness still need a Forever check with the Phase 4 preview. No installation or queue changes. The independent Phase 2 profession UI check and the Phase 1 standalone writer limitation remain open.
