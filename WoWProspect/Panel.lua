@@ -1,7 +1,7 @@
 local _, Prospect = ...
 local Preview, Market, Store = Prospect.Preview, Prospect.Market, Prospect.Store
 local money, duration = Preview.Money, Preview.Duration
-local ui, plan, job, recheck, elapsed
+local ui, plan, job, recheck, elapsed, queueCheck
 local selection, rosterPage, planPage, skipped, shared = {}, 1, 1, false, false
 local roundUp, speculative = false, false
 local rosterSize, pageSize = 7, 4
@@ -162,6 +162,19 @@ local function drawRow(b, entry)
     local icon = r.output and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.output)
     b.icon:SetTexture(icon or 134400)
     b.tip = gold .. name .. "|r   #" .. (r.id or "—") .. "\n" .. group .. "   •   " .. stamp(r.scannedAt)
+    local inventory = r.inventory
+    local owned = ""
+    if inventory then
+        b.tip = b.tip .. ("\nTSM owned   %d   •   Bags, bank, mail %d   •   AH %d"):format(
+            inventory.total, inventory.stored, inventory.listed)
+        if inventory.total > 0 then
+            owned = ("Owned %d   •   "):format(inventory.total)
+            if entry.originalUnits then
+                b.tip = b.tip .. ("\nOriginal target %d units   •   Still needed %d"):format(
+                    entry.originalUnits, math.max(0, entry.originalUnits - inventory.total))
+            end
+        end
+    end
     if entry.mean then
         b.tip = b.tip .. ("\nPersonal demand in %d days   %.5f units"):format(plan.hours/24, entry.mean)
             .. (entry.rounded and ("   •   Rounded to " .. math.ceil(entry.mean)) or "")
@@ -169,12 +182,17 @@ local function drawRow(b, entry)
     end
     if entry.reason then
         b.reason:SetText(gold .. entry.reason)
-        b.detail:SetText(muted .. group)
+        b.detail:SetText(muted .. owned .. group)
         b.tip = b.tip .. "\n" .. entry.reason
+        if entry.coveredPending then
+            b.tip = b.tip .. gold .. "\nAlready queued   " .. entry.coveredPending .. " batches. Review in TSM."
+        end
         if entry.fullBatch then
             b.tip = b.tip .. "\nOne batch if all units sell   " .. money(entry.fullBatch) .. " profit"
         end
-        if entry.reason == "unknown binding" then
+        if entry.reason == "TSM inventory unavailable" then
+            b.tip = b.tip .. "\nCheck TSM inventory tracking and recalculate."
+        elseif entry.reason == "unknown binding" then
             b.tip = b.tip .. "\nWait for item data to load, then calculate again."
         elseif entry.reason:find("missing") then
             b.tip = b.tip .. "\nCheck the profession scan and TSM Desktop App sync."
@@ -188,7 +206,7 @@ local function drawRow(b, entry)
         b.cols[4]:SetText(entry.pending and (entry.pending .. " / +" .. entry.add) or gold .. "? / ?")
         local tag = entry.speculative and "SPECULATIVE" or entry.rounded and "ROUNDED"
         local prefix = tag and (gold .. tag .. "   •   ") or ""
-        b.detail:SetText(prefix .. muted .. ("%s   •   %s   •   %.3f/day   •   %.1f%% ROI   •   %s"):format(
+        b.detail:SetText(prefix .. muted .. owned .. ("%s   •   %s   •   %.3f/day   •   %.1f%% ROI   •   %s"):format(
             group, r.priceSource, r.daily, entry.roi * 100, duration(entry.ms)))
         if tag then b.tip = b.tip .. "\n" .. gold .. tag .. "|r" end
         b.tip = b.tip .. ("\nIf all sell   %s profit   •   %.2f%% ROI"):format(
@@ -208,7 +226,10 @@ end
 
 local function results(message)
     ui.report:Hide()
-    ui.copy:SetEnabled(plan ~= nil)
+    ui.copy:SetEnabled(plan ~= nil and not queueCheck)
+    ui.check:SetEnabled(plan ~= nil and #plan.rows > 0 and not queueCheck)
+    local ready = plan and plan.check and plan.check.ready and not queueCheck
+    ui.send:SetEnabled(ready and plan.check.additions > 0 or false)
     local data = plan and (skipped and plan.skipped or plan.rows) or {}
     local pages = math.max(1, math.ceil(#data / pageSize))
     planPage = math.min(planPage, pages)
@@ -221,8 +242,16 @@ local function results(message)
     ui.why:SetText(skipped and "REASON" or "")
     for _, h in ipairs(ui.headers) do h:SetShown(not skipped) end
     for i, b in ipairs(ui.lines) do
-        local entry = data[(planPage-1)*pageSize+i]
-        if entry then drawRow(b, entry) else b:Hide() end
+        local index = (planPage-1)*pageSize+i
+        local entry = data[index]
+        if entry then
+            drawRow(b, entry)
+            if not skipped and plan.check then
+                b.tip = b.tip .. "\n" .. gold .. "TSM check   " .. plan.check.details[index]
+            end
+        else
+            b:Hide()
+        end
     end
     local totals = plan and {money(plan.spend), money(plan.remaining), profitText(plan.profit),
         plan.roi and ("%.2f%%"):format(plan.roi*100) or "—", duration(plan.ms)} or {}
@@ -256,7 +285,28 @@ local function results(message)
         if plan.offlineFunds then status = status .. gold .. "   •   Uses offline gold" end
     end
     ui.status:SetText(message or status)
-    ui.queue:SetText("Read only   •   TSM has no verified standalone queue writer."
+    local advice = muted .. "TSM inventory included\nBags, bank, mail and auctions"
+    if plan then
+        advice = mint .. ("TSM stock covers %d units\nacross %d planned items"):format(plan.coveredUnits, plan.affectedOutputs)
+        if plan.coveredPending > 0 then
+            advice = advice .. gold .. ("\nReview %d covered batches in TSM"):format(plan.coveredPending)
+        elseif plan.inventoryMissing > 0 then
+            advice = advice .. gold .. ("\nInventory unavailable for %d items"):format(plan.inventoryMissing)
+        end
+    elseif speculative and roundUp then
+        advice = gold .. "Rounded rows bypass the stock cap."
+    end
+    ui.advice:SetText(advice)
+    local hint = "Read only   •   No verified TSM queue writer."
+    if ready then
+        hint = ("Private adapter   •   Add %d batches   •   Keep higher counts"):format(plan.check.additions)
+    elseif queueCheck and queueCheck.sending then
+        hint = "Rechecking prices, inventory and recipes before sending…"
+    elseif TSM_API and TSM_API.ProspectV1 then
+        hint = plan and plan.check and "Sending blocked. Review Check TSM results."
+            or "Private adapter   •   Check TSM before sending."
+    end
+    ui.queue:SetText(hint
         .. (plan and plan.queueUnknown and gold .. "   Some counts unknown." or ""))
 end
 
@@ -288,19 +338,21 @@ local function makeReport()
     scroll:SetScrollChild(box)
     frame:SetScript("OnHide", function() box:ClearFocus() end)
     ui.report = frame
-    ui.copy = button("Copy summary", 598, 353, 139, function()
+    local function showSummary(text)
         frame:Show()
-        box.original = Preview.Report(plan)
+        box.original = text or Preview.Report(plan)
         box:SetText(box.original)
         box:SetCursorPosition(0)
         scroll:SetVerticalScroll(0)
         box:SetFocus()
         box:HighlightText()
-    end)
+    end
+    ui.showSummary = showSummary
+    ui.copy = button("Copy summary", 598, 353, 139, function() showSummary() end)
 end
 
 local function reset(message)
-    plan, job, recheck, elapsed = nil, nil, nil, 0
+    plan, job, recheck, elapsed, queueCheck = nil, nil, nil, 0, nil
     planPage, skipped = 1, false
     for _, field in pairs(ui.fields) do field.caption:SetText(field.title) end
     ui.roundUp:SetText((roundUp and "[x] " or "[ ] ") .. "Round up demand")
@@ -312,9 +364,6 @@ local function reset(message)
         field:SetAlpha(speculative and 1 or 0.45)
         field.caption:SetAlpha(speculative and 1 or 0.45)
     end
-    ui.advice:SetText(speculative and gold .. "Check bags and auctions first.\nOwned items are not deducted."
-        .. (roundUp and "\nRounded rows bypass the stock cap." or "")
-        or roundUp and gold .. "Rounding affects selection.\nProfit uses original demand." or "")
     results(message)
 end
 
@@ -380,6 +429,21 @@ local function calculate()
     results("Preparing prices…")
 end
 
+local function checkQueue(send)
+    if not plan or queueCheck then return end
+    local _, _, _, interface = GetBuildInfo()
+    local version = C_AddOns.GetAddOnMetadata("TradeSkillMaster", "Version")
+    local err
+    if send then
+        queueCheck, err = Prospect.BeginQueueSend(plan, Prospect.session, TSM_API, interface, version)
+    else
+        queueCheck, err = Prospect.BeginQueueCheck(plan, Prospect.session.guid, TSM_API, interface, version, Prospect.session)
+    end
+    if not queueCheck then return reset(gold .. err) end
+    plan.check = nil
+    results(send and "Validating before send…" or "Checking TSM materials…")
+end
+
 local function update(_, dt)
     if job then
         local ok, result, err = pcall(job.Step, job, 10)
@@ -392,6 +456,23 @@ local function update(_, dt)
         plan.at = time()
         Preview.Compare(plan, TSM_API)
         results()
+    elseif queueCheck then
+        local ok, checked, err = pcall(queueCheck.Step, queueCheck)
+        if not ok then return reset(gold .. "TSM check failed. Review queue before retrying.") end
+        if checked == nil then return reset(gold .. err) end
+        if not checked then
+            if queueCheck.sending then return end
+            ui.status:SetText(("Checking TSM materials   %d / %d"):format(queueCheck.done, queueCheck.total))
+            return
+        end
+        if checked.sent then
+            reset(checked.title)
+            ui.showSummary(checked.summary)
+            return
+        end
+        plan.check, queueCheck = checked, nil
+        results()
+        ui.showSummary()
     elseif plan then
         elapsed = elapsed + dt
         if elapsed >= 10 then
@@ -401,8 +482,8 @@ local function update(_, dt)
             if not recheck then recheck = Market.CheckQuotes(TSM_API, plan.checks) end
         end
         if recheck then
-            local same = recheck(20)
-            if same == false then return reset(gold .. "Prices changed. Calculate again.") end
+            local same, reason = recheck(20)
+            if same == false then return reset(gold .. reason) end
             if same then recheck = nil end
         end
     end
@@ -539,14 +620,19 @@ local function createPanel()
     ui.empty = label(ui, 334, 483, 635, "GameFontHighlight", "CENTER")
     ui.empty:SetWordWrap(true)
     label(ui, 327, 629, 653, "GameFontHighlightSmall"):SetText(
-        muted .. "Sales per day are regional per auction house. Quote age and material availability are unknown.")
+        muted .. "Sales/day are regional per house. TSM inventory may be stale. Reagent availability is unknown.")
     fill(ui, 20, 659, 960, 1, 0.2, 0.36, 0.39)
-    ui.queue = label(ui, 24, 684, 770)
-    button("Send to TSM", 824, 677, 148)
+    ui.queue = label(ui, 24, 684, 626)
+    ui.check = button("Check TSM", 666, 677, 150, function() checkQueue(false) end)
+    ui.check.tip = "Read the queue and compare materials per batch. This never sends crafts."
+    ui.check:SetScript("OnEnter", tooltip)
+    ui.check:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ui.send = button("Send to TSM", 824, 677, 148, function() checkQueue(true) end)
+    ui.send:Disable()
     ui:SetScript("OnUpdate", update)
     ui:SetScript("OnHide", function()
         for _, box in pairs(ui.fields) do box:ClearFocus() end
-        plan, job, recheck = nil, nil, nil
+        plan, job, recheck, queueCheck = nil, nil, nil, nil
     end)
 end
 

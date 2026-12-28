@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: WoW Prospect
 ## Notes: Crafting previews with offline profession snapshots and read-only TSM prices.
-## Version: 0.4.1-alpha.1
+## Version: 0.5.0-alpha.3
 ## SavedVariables: WoWProspectDB
 ## OptionalDeps: TradeSkillMaster, TradeSkillMaster_AppHelper
 
@@ -12,5 +12,6 @@ Planner.lua
 Market.lua
 Viewer.lua
 Preview.lua
+QueueCheck.lua
 Panel.lua
 Main.lua

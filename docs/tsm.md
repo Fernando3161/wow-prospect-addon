@@ -14,7 +14,7 @@ Read-only inspection on 2026-12-27 found Forever `Wow.exe` version `1.60.1.71619
 
 The original [Silver Rod probe](https://github.com/Fernando3161/wow-prospect/pull/20) and [plan importer](https://github.com/Fernando3161/wow-prospect/pull/22) give useful regression cases. They relied on modifying TSM 4.15.12 and opening one profession at a time. The reported live paste test covered Silver Rod. It does not establish standalone, closed-window or multi-character support on this installation.
 
-**Owner decision** — keep the ZIP standalone. If no compatible write path exists, mark native queueing **BLOCKED**. Never patch or redistribute TSM, install an auxiliary bridge, write its SavedVariables directly or count manual entry as success.
+**Owner decision** — keep the ZIP standalone. Stock queueing remains **BLOCKED**. On 2026-12-28 the owner explicitly allowed a tested and reversible local change to TSM v4.15.15 `App/API.lua` for the [private queue test](phase5.md#private-queue-test). Keep the patcher and backups private. Do not redistribute TSM, edit its SavedVariables or count the private route as a standalone pass.
 
 ## Phase 1 result on v4.15.15
 
@@ -22,7 +22,11 @@ The original [Silver Rod probe](https://github.com/Fernando3161/wow-prospect/pul
 
 The [diagnostic addon](phase1.md) reports additional public queue methods by name if present at runtime. It never invokes an unverified method. Reopen the write test when a standalone path is identified and its recipe identity, units and persistence can be verified.
 
+The [Phase 5 investigation](phase5.md) covers the Reports tab, quantity editor and group restocking. **Check TSM** compares per-batch materials with the plan, including a guarded lookup for recipes absent from the queue. A material match does not establish an absent recipe's output ID.
+
 ## Market and cost checks
+
+For finished goods, v4.15.15 `App/API.lua` exposes `TSM_API.GetPlayerTotals("i:<id>")`. Sum its four nonnegative integer returns once per output. The first pair covers the player and alts in bags, personal banks and mail. The second pair covers their own listed units. TSM applies its accessible alt and realm settings. Never add individual character calls or the market's `DBNumAuctions` on top. The separate `NumInventory` source can include guild holdings. Prospect excludes collective stock and skips unavailable player totals.
 
 The local AppHelper data headers include Forever-EU regional sales and Normal-Horde realm quotes. This is evidence of data on disk only. Confirm the active market, successful load and usable values in game. Require TSM, AppHelper and a synced Desktop App. If data are unavailable, explain what to check and preserve character snapshots.
 
