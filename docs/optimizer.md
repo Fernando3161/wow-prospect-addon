@@ -13,11 +13,11 @@ The reference is [WoW Prospect's planner](https://github.com/Fernando3161/wow-pr
 
 For one output let `v` be estimated units sold per auction house per day, `s` the player's share as a fraction and `h` the selling window in hours. Model personal demand `D` as Poisson with mean `v × s × h / 24`. Market share changes expected sales. It is neither a guaranteed sale count nor a fraction of current listings.
 
-For `n` whole batches with yield `q`, batch cost `c` and net receipt `r` per sold unit, use
+For `n` whole batches with yield `q`, batch cost `c`, finished inventory `I` and net receipt `r` per sold unit, use
 
 ~~~text
-expected units sold = E[min(n × q, D)]
-profit(n)           = r × expected units sold − n × c
+expected new sales  = E[min(n × q, max(0, D − I))]
+profit(n)           = r × expected new sales − n × c
 ROI(n)              = profit(n) / (n × c)       for n > 0 and c > 0
 profit of batch n   = profit(n) − profit(n − 1)
 ~~~
@@ -26,13 +26,19 @@ Unsold units contribute no receipts within the window. Exclude deposits and reli
 
 Choose the combination with the highest total expected profit under **one** budget and **one** time cap. Sum batch costs and cast times across all professions. Limit each recipe across all alts. As in the web solver, select at most one recipe option per output to avoid counting the same demand twice. Prefer more distinct recipes on equal profit, then use stable IDs for repeatability. Bound the work and label any approximate result. An interrupted search cannot prove that a plan is impossible.
 
+## Existing finished goods
+
+First solve with zero finished stock to establish the original recommendations under the shared constraints. When any eligible output is owned, run a second bounded search with the same prices. For a stocked output whose original target was T units, allow at most `max(0, floor((T − I) / q))` batches. Apply the same stock deduction to per-recipe and speculative targets. Outputs that could not fit the first plan can compete for the freed resources. Do not count the same item again for each crafter.
+
+Existing units consume the first I sale opportunities. Only the next units contribute to incremental profit and ROI. This can reduce the recommendation further. On either pass a search limit makes the final result approximate. Finished stock never consumes the new plan's crafting time or material budget. Compare the resulting targets against the pending queue only after optimization.
+
 ## Optional demand settings
 
 The [preview](phase4.md#slow-selling-items) defaults to two selling days and strict selection. With rounding enabled, use the ceiling of the positive demand mean for regular selection. Always calculate displayed expected sales, profit and ROI from the original mean. Full-sale profit assumes every produced unit sells after the same auction cut.
 
 Speculative stocking considers only outputs with no qualifying regular option. Require positive demand and positive full-sale profit per batch meeting both floors. Rank by full-sale ROI times the probability of at least one sale. Allocate one craft per distinct output before a second pass for larger targets. Limit each output to a single recipe and owner. Reserve actual material cost, time and known stock before the regular search. The speculative ceiling is the requested percentage of the total budget rounded down to whole copper. Unused funds remain available to regular crafts. Time and materials have no separate speculative allocation.
 
-Mark plans with speculative crafts approximate. This allocation favors coverage of slow sellers and can lower expected returns. It uses craft targets, does not subtract owned items and never assumes that demand guarantees a sale. The queue comparison still reports only the positive difference above matching pending counts.
+Mark plans with speculative crafts approximate. This allocation favors coverage of slow sellers and can lower expected returns. Owned units reduce speculative targets too. The queue comparison still reports only the positive difference above matching pending counts.
 
 ## Small acceptance example
 

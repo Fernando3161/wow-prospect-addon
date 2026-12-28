@@ -42,7 +42,9 @@ local function button(text)
     error("Missing button " .. text)
 end
 local calls, writes, reads, pending, price, volume = 0, 0, 0, 1, 1000, 100000
+local bag, auction = 0, 0
 local api = {
+    GetPlayerTotals=function() return bag,0,0,auction end,
     IsCustomPriceValid=function() return true end,
     GetCustomPriceValue=function(key)
         calls = calls + 1
@@ -142,6 +144,66 @@ assert(copied and copied:find("945.73c",1,true) and not copied:find("Offline"))
 assert(not copied:find("10000") and not copied:find("9560") and not copied:find("Active"))
 button("Back"):Click()
 assert(not ui.report:IsShown())
+-- Checking is separate from preview and from the disabled send action.
+local lookups = 0
+env.GetBuildInfo = function() return "1.60.1", "71619", "", 16001 end
+env.C_AddOns.GetAddOnMetadata = function() return "v4.15.15" end
+api.GetCraftingQueueItemMaterials = function(recipe, out)
+    lookups = lookups+1
+    assert(recipe=="r:99")
+    out["i:42"]=2
+end
+ui.check:Click()
+tick()
+assert(lookups==1 and ui.report:IsShown() and not button("Send to TSM").enabled)
+assert(ui.lines[1].tip:find("Queued output and materials match", 1, true))
+button("Back"):Click()
+-- A private build needs an explicit check, followed by a separate send.
+local applied = 0
+api.ProspectV1 = {build="v4.15.15",
+    inspect=function(id,owner,item,yield)
+        return id==99 and owner=="Offline" and item==101 and yield==1
+    end,
+    topUp=function(id,owner,item,yield,expected,target)
+        assert(id==99 and expected==1 and target==2)
+        applied,pending=applied+1,target
+        return pending
+    end}
+ui.check:Click()
+tick()
+assert(ui.send.enabled and applied==0)
+button("Back"):Click()
+ui.send:Click()
+assert(not ui.send.enabled)
+tick()
+assert(applied==1 and pending==2 and ui.report:IsShown())
+contains(ui.status,"1/1 verified")
+button("Back"):Click()
+calculate()
+ui.check:Click()
+tick()
+assert(not ui.send.enabled and applied==1)
+button("Back"):Click()
+assert(lookups==4)
+api.ProspectV1,pending=nil,1
+calculate()
+-- A bag update and an alt auction exhaust this two-unit target.
+bag, auction = 1, 1
+tick(11)
+contains(ui.status, "Inventory changed")
+calculate()
+contains(ui.advice, "covers 2 units")
+contains(ui.advice, "Review 1")
+ui.excluded:Click()
+contains(ui.lines[1].reason, "inventory covers target")
+assert(ui.lines[1].tip:find("Bags, bank, mail 1",1,true) and ui.lines[1].tip:find("AH 1",1,true))
+assert(ui.lines[1].tip:find("Already queued",1,true))
+auction = 0
+calculate()
+contains(ui.lines[1].detail, "Owned 1")
+contains(ui.lines[1].cols[1], "1 / 1")
+contains(ui.lines[1].cols[4], "1 / +0")
+bag = 0
 fields.shareBps:edit("0,5")
 assert(not ui.lines[1]:IsShown())
 calculate()
@@ -234,6 +296,16 @@ assert(not ui.lines[1]:IsShown())
 calculate()
 tick()
 assert(ui.lines[1]:IsShown())
+assert(lookups==4)
+ui.check:Click()
+tick()
+assert(lookups==12 and not ui.check.enabled)
+pending = pending + 1
+for _=1,3 do tick() end
+contains(ui.status, "Queue changed")
+assert(not ui.report:IsShown() and not ui.lines[1]:IsShown())
+calculate()
+tick()
 ui.lines[1].scripts.OnMouseWheel(ui.lines[1],-1)
 contains(ui.planPager.text, "2 /")
 button("Clear"):Click()

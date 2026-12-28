@@ -45,6 +45,8 @@ Record read and write results separately. If a standalone writer cannot be verif
 
 **Goal** — connect a reviewed plan to the verified standalone writer.
 
+The owner approved a [private compatibility experiment](phase5.md#private-queue-test) on 2026-12-28 after stock TSM proved unable to accept a plan through its public API. Record its live results separately. The standalone release requirement remains open.
+
 **GATE-5** — complete the [standalone queue test](tsm.md) for the selected professions in one send. Verify native Crafting Queue and Gathering, including multi-output counts. Test a repeat send, a higher existing quantity, unrelated work, an output mismatch and a changed queue. Simulate a partial failure locally and verify accurate reporting. Confirm the result on the intended crafters after switching. A preview-only build cannot pass.
 
 ## Phase 6 · Package and verify

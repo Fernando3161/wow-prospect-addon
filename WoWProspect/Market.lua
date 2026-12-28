@@ -27,6 +27,18 @@ function Market.Live()
     return { api = TSM_API, tradable = tradable }
 end
 
+-- TSM v4.15.15 separates storage (bags, bank and mail) from auctions.
+-- Its alt totals already include characters outside the selected crafters.
+local function readInventory(api, item)
+    if not api or type(api.GetPlayerTotals) ~= "function" then return false end
+    local ok, player, alts, auctions, altAuctions = pcall(api.GetPlayerTotals, "i:" .. item)
+    if not ok or not whole(player, 0) or not whole(alts, 0)
+        or not whole(auctions, 0) or not whole(altAuctions, 0) then return false end
+    local stored, listed = player + alts, auctions + altAuctions
+    if not whole(stored + listed, 0) then return false end
+    return {stored=stored, listed=listed, total=stored+listed}
+end
+
 -- Cache misses too. All variants of an item must use the same quotes
 -- within a calculation. Recalculate from scratch on each new request.
 local function quotes(api, checks)
@@ -47,7 +59,7 @@ local function quotes(api, checks)
     end
 end
 
-local function normalize(recipe, row, quote, source)
+local function normalize(recipe, row, quote, source, inventory)
     if not recipe.details or not whole(recipe.output, 1) or not recipe.reagents then
         return "missing recipe details"
     end
@@ -92,6 +104,8 @@ local function normalize(recipe, row, quote, source)
     if row.crafting then
         row.unitCostDifference = math.floor(row.cost / row.yield + 0.5) - row.crafting
     end
+    row.inventory = inventory(row.output)
+    if not row.inventory then return "TSM inventory unavailable" end
 end
 
 function Market.Funds(session, selection, shared)
@@ -149,15 +163,24 @@ function Market.Begin(session, selection, controls, source, limits)
             end
         end
     end
-    local checks, rows, outputs = {}, {}, {}
+    local checks, rows, outputs, owned = {}, {}, {}, {}
+    local inventoryMissing = 0
     local quote = quotes(api, checks)
+    local function inventory(item)
+        if owned[item] == nil then
+            owned[item] = readInventory(api, item)
+            if not owned[item] then inventoryMissing = inventoryMissing + 1 end
+            checks[#checks+1] = {inventory=true, item=item, before=owned[item]}
+        end
+        return owned[item]
+    end
     local job = { done = 0, total = #pending }
     -- The preview advances a small batch on each frame. Discarding the job
     -- cancels it without leaving a timer or a partial result in the session.
     function job:Step(size)
         for i = self.done + 1, math.min(self.done + size, self.total) do
             local row = pending[i]
-            local reason = normalize(row.record, row, quote, source)
+            local reason = normalize(row.record, row, quote, source, inventory)
             row.record = nil
             if reason then
                 skipped[#skipped + 1] = { recipe = row, reason = reason }
@@ -185,6 +208,7 @@ function Market.Begin(session, selection, controls, source, limits)
         result.offlineFunds = controls.budget > session.player.copper
         result.volumeSource = "DBRegionSoldPerDay (regional daily units per house)"
         result.sourceAge = "unknown"
+        result.inventoryMissing = inventoryMissing
         result.checks = checks
         return result
     end
@@ -202,7 +226,15 @@ function Market.CheckQuotes(api, checks)
     return function(size)
         for i = index, math.min(index + size - 1, #checks) do
             local check = checks[i]
-            if (quote(check[1], check[2]) or false) ~= check[3] then return false end
+            if check.inventory then
+                local before, now = check.before, readInventory(api, check.item)
+                if (before == false) ~= (now == false)
+                    or (before and (now.stored ~= before.stored or now.listed ~= before.listed)) then
+                    return false, "Inventory changed. Calculate again."
+                end
+            elseif (quote(check[1], check[2]) or false) ~= check[3] then
+                return false, "Prices changed. Calculate again."
+            end
             index = i + 1
         end
         if index > #checks then return true end

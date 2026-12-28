@@ -158,3 +158,63 @@ Changed paths for this refinement are `WoWProspect/{Planner,Preview,Panel,Main}.
 The owner reported that the panel operates in Forever and requested the merge. See [issue #5](https://github.com/Fernando3161/wow-prospect-addon/issues/5). All five Lua suites passed again. Python verified the ZIP hash and identical contents for all ten runtime files in the workspace, archive and installation. The detailed [Forever review](phase4.md#forever-review), including live volume and queue comparisons, remains unconfirmed.
 
 Rechecked the Phase 5 prerequisite with `rg` in the installed TSM v4.15.15 public API. The queue functions remain `CraftingQueueIterator` and `GetCraftingQueueItemMaterials`. Both read data. The [standalone queue test](tsm.md#standalone-queue-test) still requires a verified way to add a previously absent recipe with its crafter offline. Phase 5 has not started.
+
+## PHASE-5 · Native queue feasibility
+
+2026-12-28 · Branch `phase/05-native-queue` from `729a6ba` · [Issue #7](https://github.com/Fernando3161/wow-prospect-addon/issues/7) · **GATE-5 BLOCKED on standalone writes** · Owner approved the private integration.
+
+Investigate the standalone integration on stock TSM. Limit the addon change to the read-only identification check in [step 1](tsm.md#standalone-queue-test). Compare the selected recipes, per-batch materials and any visible output IDs, including absent rows for offline crafters. Reject changed queues, ambiguous variants and unsupported counts. No TSM changes, no automatic send and no game installation writes outside WoWProspect.
+
+Passing the native gate still requires a verified writer, explicit one-action submission and readback, repeat safety, correct Gathering counts, preservation of existing work, error handling and offline persistence. Stop the write test if no writer can be verified.
+
+### VERIFY-5
+
+- **BLOCKED** for native submission. Read-only `rg` and `Get-Content` checks of TSM v4.15.15 found no public writer. Traced the Reports click, queue quantity editor, restock calculation, UI callback and internal setter. The [investigation and Forever test](phase5.md) describe the missing recipe identity and write guarantees. No write test was attempted.
+- **PASS** for local checks. Ran all six `tests/phase*.lua` suites with Lua 5.1 through temporary Lupa. Simulated the new panel button, queued and absent crafts, mismatched items and materials, unsupported targets, duplicate or variant IDs, version rejection, missing API data and queue changes during a multi-frame check. Zero simulated writes. A successful lookup on a real unqueued recipe remains unconfirmed.
+- **PASS** for installation. Python `zipfile` verified the 11 files in `dist/WoWProspect-0.5.0-alpha.1.zip` (SHA-256 `4a307ac5ee4f2124e3c69f9415805482fb4a7f39ed6c9ea179a55b4861802acc`). Backed up the previous addon under `dist/rollback-20261228-134416/`. Copied only the five new or changed files into WoWProspect. All eleven hashes matched the extraction. All six suites passed against the extracted and installed copies. No other WoW folder was changed.
+
+Changed paths include `WoWProspect/{Main,Panel,Preview,QueueCheck}.lua`, `WoWProspect/WoWProspect.toc`, `tests/{phase4,phase5}.lua`, `README.md`, `docs/{phase5,tsm}.md` and this log.
+
+### Phase 5 refinement · Finished inventory
+
+2026-12-28 · Same local Phase 5 branch · Owner's live check on v4.15.15 confirmed 20 offline recipes. Thirteen queued outputs and their materials matched. All seven absent recipes returned matching materials. Their outputs remain unverified. Queue counts were identical before and after the check.
+
+Account for TSM personal and alt inventory including auctions, then reallocate freed money and time. A three-axe target with one in a bag and one at auction should leave one craft. Verify full coverage, missing data, multi-output batches, shared output demand, speculative and rounded plans, changed inventory, and pending counts without queue writes.
+
+#### VERIFY-5 · Inventory refinement
+
+- **PASS** for local calculations. Checked installed TSM v4.15.15 `App/API.lua` with `Get-Content`. Used `GetPlayerTotals` for personal storage, mail, bank and player auctions, including alts under TSM's configured scope. Guild and warbank holdings are excluded.
+- **PASS** for all seven Lua 5.1 suites using temporary Lupa and `python -B` on the installed copy. The three-axe test left one craft and reassigned capacity to two crafts of another output. One pending axe reduced the proposed addition to zero. Verified covered and unknown inventory, alt and recipe deduplication, partial batches, invalidation and negative speculative forecasts. An independent seeded simulation checked 500 cases against Poisson enumeration and aggregate constraints.
+- **PASS** for packaging and installation. All seven suites passed on a clean extraction of `dist/WoWProspect-0.5.0-alpha.2.zip` (SHA-256 `4c1ad7f906ee8833df96adf8609e652a20e9e77fbd17f5e895611e0a6416839d`). Verified the previous build and backup under `dist/rollback-20261228-142738/`. Updated five files only in the WoWProspect addon folder. All eleven installed file hashes matched the archive.
+- **PASS** for inventory in Forever, confirmed by the owner on 2026-12-28. The live report counted 56 owned units across four target items and skipped three fully covered targets. The 17-recipe plan reached the search limit. Its 426 batches describe the total recommendation, including matching pending work. The separate 61 excess batches are existing work.
+
+Changed paths include `WoWProspect/{Market,Planner,Panel,Preview}.lua`, the manifest, `tests/{phase3,phase4,phase5_inventory}.lua`, `docs/{optimizer,phase4,phase5,product,tsm}.md` and this log. **GATE-5 remains BLOCKED** on native writes.
+
+#### VERIFY-5 · Earlier export comparison
+
+2026-12-28 · Inspected the original importer in wow-prospect PR #22 and used `rg` and `Get-Content` on stock TSM v4.15.15. Recorded the [import and profession checks](phase5.md#why-the-earlier-importer-worked). No runtime changes, installation or queue writes.
+
+### PHASE-5 · Private queue experiment
+
+2026-12-28 · `phase/05-native-queue` · The owner chose option B after the stock API review and authorized a tested, reversible local change to installed TSM `App/API.lua` only. Keep the personal patcher and backups outside Git and the addon ZIP. Stock installations must retain the read-only path.
+
+**GATE-5** · Verify version and file checks, reapplication and exact rollback on a copy before installation. Require an explicit send after a successful check of every cached crafter, plain recipe, output, yield and material list. Recheck prices, inventory and queue before applying. Test missing rows, multiple professions, higher counts, repeat sends, stale plans, mismatches and partial failure. Confirm native queue, Gathering and persistence in Forever separately. This route cannot establish standalone support.
+
+#### VERIFY-5 · Personal adapter
+
+- **PASS** for local compatibility tests. Source review with `rg` and `Get-Content` reconfirmed that stock Reports can choose another variant and Restock derives its own target. Used `python -B` with Lua 5.1 via temporary Lupa. The private harness ran staged v4.15.15 API, crafting and queue functions with a synthetic database. Reapplication made no further change. Restoration reproduced the original bytes. Unknown API contents, a different version and a changed crafting service were rejected.
+- **PASS** for all eight Lua suites in the working tree, on a fresh extraction and against the installed addon. Covered read-only stock behavior, explicit UI submission, multiple offline owners, batch yields, stale inventory and price data, a changed queue, mismatches, higher counts, repeat checks, partial failure, retry and failed readback.
+- **PASS** for local installation. Verified the previous Prospect files against alpha.2, saved a rollback copy, updated five files in WoWProspect and verified all eleven files against `dist/WoWProspect-0.5.0-alpha.3.zip` (SHA-256 `384bd0b0c30dc018a707a795ef29feeb67fc30a1b29dd77927734b9c65472344`). The only other installed change was the approved TSM `App/API.lua`. Its backup and the version-specific tool remain in ignored local storage. No live queue actions were taken.
+- **PASS** for live adapter detection on 2026-12-28. The owner's `/wowprospect diag` screenshot shows Prospect 0.5.0-alpha.3, Forever 16001, TSM v4.15.15 and AppHelper v4.15.1. The private adapter loaded and the public queue and materials reads returned data.
+- **PASS** for live offline validation on 2026-12-28. The owner's read-only **Check TSM** report matched the crafter, recipe, output, yield and materials for all 10 offline recipes, including three absent from the queue. The 247-batch plan would add 69 batches and preserve 38 excess batches if unchanged. The owner closed WoW after the check without sending. Recalculate and review fresh quantities on next login.
+- **PASS** for a simulated queue reload on 2026-12-28. Extended the private Lua harness and ran `python -B dist/private/verify.py` on a staged copy. Synthetic rows across two offline owners and multiple professions reproduced the reported totals. Prospect verified all ten rows after adding 69 batches. TSM's queue loader restored 285 batches across those rows, including 38 above target, and preserved an unrelated row. A repeat check proposed zero additions. This exercised synthetic settings in memory. It does not establish client persistence.
+- **PASS** for the first live private send and immediate queue readback on 2026-12-28. The owner's **Send to TSM** receipt verified 16 distinct recipes. All started at zero and reached their targets. Summing the changes independently confirmed 147 batches added. The unrelated-row comparison detected no changes. This run covered inserting new rows. Higher existing counts and partial top-ups remain tested only locally.
+- **PASS** for all four live follow-up checks on 2026-12-28. The owner confirmed no duplicates on a repeat check, the required Auction House purchases in Gathering, queue persistence after reload and the same queue on the intended crafter after switching characters.
+
+**VERIFY-5 · Private integration — PASS WITH WARNINGS.** The owner confirmed the live results above. The receipt does not record whether all profession windows were closed during the send. The 147 batches began at zero, so higher existing counts and partial top-ups have only local coverage.
+
+**Owner review** · Approved Phase 5 on 2026-12-28 with the private adapter dependency. Before merging, reran all eight Lua 5.1 suites using `python -B` with Lupa and verified that all eleven addon files matched the tested alpha.3 archive byte for byte.
+
+**GATE-5 · Standalone — BLOCKED.** The [working private integration](phase5.md#private-queue-test) depends on the separately installed TSM v4.15.15 adapter. The Prospect ZIP alone cannot submit to stock TSM.
+
+Changed paths include `WoWProspect/{Main,Panel,Preview,QueueCheck}.lua`, the manifest, `tests/{phase4,phase5_send}.lua`, README and `docs/{phase5,project_plan,tsm,STATUS}.md`.

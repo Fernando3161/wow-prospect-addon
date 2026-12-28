@@ -47,11 +47,26 @@ local function sales(mean)
     end
 end
 
-local function choices(row, c, stock, result, options)
+-- The first pass establishes the original plan in output units. The
+-- second pass can spend released resources on other outputs, including
+-- those that did not fit the first plan. Never round a partial gap up.
+local function room(row, targets, batchLimit)
+    if not targets or not row.inventory or row.inventory.total == 0 then return batchLimit, 0 end
+    local owned = row.inventory.total
+    local target = math.min(targets[row.output] or math.huge, batchLimit * row.yield)
+    return math.max(0, math.floor((target-owned) / row.yield)), owned
+end
+
+local function choices(row, c, stock, result, options, targets)
     local mean = demand(row, c)
     if mean == 0 then return "no demand" end
     if c.maxMs and not row.castMs then return "unknown duration" end
-    local maximum = math.min(c.maxCrafts, math.floor(c.budget / row.cost))
+    local maximum, owned = room(row, targets, c.maxCrafts)
+    if maximum == 0 then
+        if targets[row.output] and targets[row.output] > owned then return "less than one batch needed" end
+        return "inventory covers target"
+    end
+    maximum = math.min(maximum, math.floor(c.budget / row.cost))
     if maximum == 0 then return "budget" end
     if c.maxMs and row.castMs > 0 then
         maximum = math.min(maximum, math.floor(c.maxMs / row.castMs))
@@ -64,6 +79,13 @@ local function choices(row, c, stock, result, options)
 
     local net = row.price * (10000 - result.feeBps) / 10000
     local nextSales, sold = sales(c.roundUp and math.ceil(mean) or mean), 0
+    -- Existing units sell first. Their revenue is not earned by this plan.
+    if owned > result.unitsLeft then
+        result.limits.units = true
+        return "unit limit"
+    end
+    nextSales(owned)
+    result.unitsLeft = result.unitsLeft - owned
     for n = 1, maximum do
         if result.unitsLeft < row.yield then
             result.limits.units = true
@@ -205,7 +227,7 @@ end
 -- Only consider outputs with no qualifying regular option. Rank by
 -- full-sale ROI weighted by the chance of at least one sale. Allocate
 -- one batch per output before trying to reach a larger target.
-local function stockPlan(rows, c, stock, result, outputs, reasons)
+local function stockPlan(rows, c, stock, result, outputs, reasons, targets)
     local ranked, picked, ordered = {}, {}, {}
     local cap = math.floor(c.budget / 10000) * c.stockBps
         + math.floor((c.budget % 10000) * c.stockBps / 10000)
@@ -224,6 +246,9 @@ local function stockPlan(rows, c, stock, result, outputs, reasons)
     table.sort(ranked, prefer)
     local ms, used = 0, {}
     local function take(row, choice)
+        local capacity = room(row, targets, math.min(c.maxCrafts, c.stockTarget))
+        if capacity == 0 then reasons[row] = "inventory covers stock target"; return false end
+        if choice and choice.batches >= capacity then return false end
         if result.stockSpend + row.cost > cap then return false end
         if c.maxMs and ms + row.castMs > c.maxMs then reasons[row] = "time"; return false end
         if not fits(row, stock, used, 1) then reasons[row] = "material stock"; return false end
@@ -264,15 +289,7 @@ local function stockPlan(rows, c, stock, result, outputs, reasons)
     return ordered, {budget=c.budget-result.stockSpend, maxMs=c.maxMs and c.maxMs-ms}
 end
 
--- Rows are normalized in stable order by Market. Neither the rows nor the
--- material availability supplied by the caller are mutated.
-function Planner.Solve(rows, controls, stock, limits)
-    local invalid = Planner.Validate(controls)
-    if invalid then return nil, invalid end
-    stock, limits = stock or {}, limits or {}
-    for _, count in pairs(stock) do
-        if not whole(count, 0) then return nil, "stock" end
-    end
+local function solve(rows, controls, stock, limits, targets)
     local result = {
         rows = {}, skipped = {}, limits = {}, nodes = 0, unitsLeft = limit(limits.units, 25000),
         hours = (controls.days or 2) * 24, feeBps = controls.feeBps or 500, spend = 0, profit = 0, ms = 0,
@@ -282,7 +299,7 @@ function Planner.Solve(rows, controls, stock, limits)
     for _, row in ipairs(rows) do
         local options = outputs[row.output] or {}
         local previous = #options
-        local reason = choices(row, controls, stock, result, options)
+        local reason = choices(row, controls, stock, result, options, targets)
         if #options == previous then
             reasons[row] = reason
         elseif not outputs[row.output] then
@@ -297,7 +314,7 @@ function Planner.Solve(rows, controls, stock, limits)
         local available = {}
         for id, count in pairs(stock) do available[id] = count end
         stock = available
-        extra, remaining = stockPlan(rows, controls, stock, result, outputs, reasons)
+        extra, remaining = stockPlan(rows, controls, stock, result, outputs, reasons, targets)
     end
     if remaining.budget > 0 then search(groups, remaining, stock, result, limit(limits.nodes, 30000)) end
     for _, choice in ipairs(extra) do result.rows[#result.rows+1] = choice end
@@ -306,6 +323,7 @@ function Planner.Solve(rows, controls, stock, limits)
     for _, option in ipairs(result.rows) do
         local row = option.recipe
         selected[row.output] = row
+        option.originalUnits = targets and targets[row.output]
         -- Rounding and full-sale thresholds affect selection only. Always
         -- report the original demand forecast, including possible losses.
         local net = row.price * (10000 - result.feeBps) / 10000
@@ -313,7 +331,9 @@ function Planner.Solve(rows, controls, stock, limits)
         option.fullProfit = option.units * net - option.spend
         option.rounded = not option.speculative and controls.roundUp and option.mean ~= math.ceil(option.mean)
         if option.speculative or option.rounded then
-            option.sold = sales(option.mean)(option.units)
+            local nextSales = sales(option.mean)
+            if targets and row.inventory then nextSales(row.inventory.total) end
+            option.sold = nextSales(option.units)
             option.profit = option.sold * net - option.spend
             option.roi = option.profit / option.spend
         end
@@ -325,6 +345,7 @@ function Planner.Solve(rows, controls, stock, limits)
             local reason = selected[row.output] and "alternate source" or reasons[row] or "not selected"
             result.skipped[#result.skipped + 1] = {
                 recipe = row, reason = reason, mean = demand(row, controls),
+                originalUnits = targets and targets[row.output],
                 fullBatch = row.price * row.yield * (10000 - result.feeBps) / 10000 - row.cost,
             }
         end
@@ -335,5 +356,42 @@ function Planner.Solve(rows, controls, stock, limits)
     if #result.rows == 0 then
         result.empty = result.approximate and "search incomplete" or "no eligible profitable batches"
     end
+    return result
+end
+
+-- Reuse the same prices and inventory snapshot for both bounded searches.
+-- Reagent availability is a separate constraint from owned finished items.
+function Planner.Solve(rows, controls, stock, limits)
+    local invalid = Planner.Validate(controls)
+    if invalid then return nil, invalid end
+    stock, limits = stock or {}, limits or {}
+    for _, count in pairs(stock) do
+        if not whole(count, 0) then return nil, "stock" end
+    end
+    local owned = {}
+    for _, row in ipairs(rows) do
+        if row.inventory then
+            if not whole(row.inventory.total, 0) then return nil, "inventory" end
+            if row.inventory.total > 0 then owned[row.output] = row.inventory.total end
+        end
+    end
+    local baseline = solve(rows, controls, stock, limits)
+    baseline.coveredUnits, baseline.affectedOutputs = 0, 0
+    if not next(owned) then return baseline end
+
+    local targets, covered, affected = {}, 0, 0
+    for _, choice in ipairs(baseline.rows) do
+        local item = choice.recipe.output
+        if owned[item] then
+            targets[item] = choice.units
+            covered = covered + math.min(owned[item], choice.units)
+            affected = affected + 1
+        end
+    end
+    local result = solve(rows, controls, stock, limits, targets)
+    result.coveredUnits, result.affectedOutputs = covered, affected
+    for key in pairs(baseline.limits) do result.limits[key] = true end
+    result.approximate = result.approximate or next(baseline.limits) ~= nil
+    if result.approximate and result.empty then result.empty = "search incomplete" end
     return result
 end

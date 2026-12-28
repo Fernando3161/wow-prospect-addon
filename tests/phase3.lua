@@ -126,6 +126,7 @@ local selection = {a={[7]=true}, b={[7]=true}, c={[7]=true}}
 local calls, volume = {}, "DBRegionSoldPerDay * 1000"
 local prices = {DBMarket=1000, [volume]=100000, Crafting=199}
 local source = {tradable=function() return true end, api={
+    GetPlayerTotals=function() return 0,0,0,0 end,
     IsCustomPriceValid=function() return true end,
     GetCustomPriceValue=function(expr, item)
         calls[expr] = (calls[expr] or 0) + 1
@@ -202,7 +203,8 @@ local binding = 2
 local env = setmetatable({
     C_AddOns = {IsAddOnLoaded = function() return true end},
     C_Item = {GetItemInfo = function() return unpack({[1]="Item", [14]=binding}, 1, 14) end},
-    TSM_API = {IsCustomPriceValid=source.api.IsCustomPriceValid, GetCustomPriceValue=original},
+    TSM_API = {IsCustomPriceValid=source.api.IsCustomPriceValid, GetCustomPriceValue=original,
+        GetPlayerTotals=source.api.GetPlayerTotals},
 }, {__index=_G})
 setfenv(assert(loadfile("WoWProspect/Market.lua")), env)("WoWProspect", ns)
 assert(ns.Market.Plan(session, selection, controls()).rows[1].recipe.id == 1)

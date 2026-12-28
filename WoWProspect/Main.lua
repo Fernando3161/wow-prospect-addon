@@ -18,7 +18,7 @@ local function ensureSession()
 end
 
 local function buildInfo()
-    return "Phase 4.1 / " .. version("WoWProspect") .. " / " ..
+    return "Phase 5 queue check / " .. version("WoWProspect") .. " / " ..
         (startupMessage or (Prospect.session and "snapshots ready" or "snapshots pending"))
 end
 
@@ -29,7 +29,11 @@ function Prospect.Diagnostics(input, report)
     report(("TSM %s, AppHelper %s"):format(version("TradeSkillMaster"), version("TradeSkillMaster_AppHelper")))
     report("Recipes at login: " .. loginRecipes)
     report("Recipes now: " .. Prospect.ProbeRecipes(C_TradeSkillUI))
-    report("Queue writes BLOCKED: no verified standalone writer.")
+    if Prospect.QueueAdapter and Prospect.QueueAdapter(TSM_API, interface, version("TradeSkillMaster")) then
+        report("Private adapter detected. Run Check TSM before sending.")
+    else
+        report("Queue writes BLOCKED: no verified standalone writer.")
+    end
     if tonumber(interface) ~= 16001 then
         report("Expected Forever interface 16001. Recheck compatibility before testing.")
         return

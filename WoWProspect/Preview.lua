@@ -94,8 +94,8 @@ end
 
 -- The public iterator exposes recipe and item strings, not the assigned
 -- crafter. Never guess a pending count for variants or inconsistent rows.
-local function readQueue(api)
-    local rows, signature = {}, {}
+local function readQueue(api, targets)
+    local rows, signature, unrelated = {}, {}, {}
     for _, recipe, item, count in api.CraftingQueueIterator() do
         local id = tonumber(recipe:match("^r:(%d+)"))
         assert(id and type(item) == "string" and count >= 0 and count < 2^53 and count % 1 == 0)
@@ -105,22 +105,27 @@ local function readQueue(api)
             rows[id] = { item = item, count = count }
         end
         signature[#signature + 1] = recipe .. "/" .. item .. "/" .. count
+        if targets and not targets[id] then unrelated[#unrelated+1] = signature[#signature] end
     end
     table.sort(signature)
-    return rows, table.concat(signature, ";")
+    if targets then table.sort(unrelated) end
+    return rows, table.concat(signature, ";"), targets and table.concat(unrelated, ";")
 end
 
-function Preview.Queue(api)
-    local ok, rows, signature = pcall(readQueue, api)
-    if ok then return rows, signature end
+function Preview.Queue(api, targets)
+    local ok, rows, signature, unrelated = pcall(readQueue, api, targets)
+    if ok then return rows, signature, unrelated end
 end
 
 function Preview.Compare(plan, api)
     local queue, signature = Preview.Queue(api)
     plan.queueSignature = signature
     plan.queueUnknown = not queue
+    plan.coveredPending = 0
+    local counted = {}
     for _, choice in ipairs(plan.rows) do
         local row = choice.recipe
+        counted[row.id] = true
         choice.pending, choice.add, choice.extra = nil, nil, nil
         local entry = queue and queue[row.id]
         if queue and (not entry or entry.item == "i:" .. row.output) then
@@ -129,6 +134,20 @@ function Preview.Compare(plan, api)
             choice.extra = math.max(0, choice.pending - choice.batches)
         else
             plan.queueUnknown = true
+        end
+    end
+    -- If stock covered the target entirely, the row disappeared from the
+    -- plan. Keep existing work visible without counting duplicate owners.
+    for _, skipped in ipairs(plan.skipped) do
+        skipped.coveredPending = nil
+        local r = skipped.recipe
+        if r.inventory and skipped.originalUnits and r.inventory.total + r.yield > skipped.originalUnits then
+            local entry = queue and queue[r.id]
+            if entry and entry.item == "i:" .. r.output and not counted[r.id] then
+                plan.coveredPending = plan.coveredPending + entry.count
+                skipped.coveredPending = entry.count
+                counted[r.id] = true
+            end
         end
     end
     local function byOwner(a, b)
@@ -156,19 +175,25 @@ function Preview.Report(plan)
     end
     for _, row in ipairs(plan.skipped) do reasons[row.reason] = (reasons[row.reason] or 0) + 1 end
     local lines = {
-        "WoW Prospect   /   Phase 4.1   /   Read-only preview",
+        "WoW Prospect   /   Phase 5 queue check   /   Read-only preview",
         ("%d days   •   Round up %s   •   Speculative stock %s"):format(
             plan.hours / 24, plan.roundUp and "on" or "off", plan.speculative and "on" or "off"),
         ("%d recipes   •   %d batches   •   %d units   •   %d skipped"):format(
             #plan.rows, batches, units, #plan.skipped),
+        ("TSM inventory covers %d units across %d target items"):format(plan.coveredUnits, plan.affectedOutputs),
         ("Spend %dc   •   Expected profit %.2fc   •   %s"):format(
             plan.spend, plan.profit, Preview.Duration(plan.ms)),
         (plan.roi and ("ROI %.2f%%"):format(plan.roi * 100) or "ROI unavailable")
             .. (plan.approximate and "   •   Approximate" or "   •   Search completed"),
-        ("Queue comparison   •   %d unknown   •   %d extra batches   •   Sending disabled"):format(unknown, extra),
+        ("Queue comparison   •   %d unknown   •   %d extra batches   •   %s"):format(unknown, extra,
+            plan.check and plan.check.ready and "Checked for private send" or "Sending disabled"),
     }
     if plan.speculative then
         lines[#lines+1] = ("%d speculative recipes   •   %dc stock spend"):format(plan.stockCount, plan.stockSpend)
+    end
+    if plan.check then lines[#lines+1] = plan.check.summary end
+    if plan.coveredPending > 0 then
+        lines[#lines+1] = ("Fully stocked items still queued   •   %d batches to review"):format(plan.coveredPending)
     end
     if plan.limits.nodes then lines[#lines+1] = "Search choice limit reached" end
     if plan.limits.units then lines[#lines+1] = "Output unit limit reached" end
