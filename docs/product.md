@@ -42,7 +42,7 @@ Prefer discovery with windows closed. If the client requires an initial scan, sh
 ## Proposed first-release conventions
 
 - Start with the active character's current gold as the spendable amount. Display alt gold separately. Allow an explicit shared budget up to the selected characters' recorded funds, with a warning when it depends on offline gold. Prospect never transfers money.
-- Use the web planner's 48-hour default selling window and display it beside market share. This is separate from the crafting time limit.
+- Use the web planner's 48-hour default selling window. Allow a different number of selling days independently of crafting time. Offer optional [rounding and speculative stock](phase4.md#slow-selling-items), both off by default. Keep the original demand forecast visible for these choices.
 - Budget and time describe the full recommended plan, including matching batches already queued. Show existing extra work separately. The addon must never remove work to enforce a limit.
 - TSM supplies market and cost data. The addon computes expected returns locally. Website synchronization, external price feeds, automatic buying, crafting, posting and mailing are outside this workflow.
 

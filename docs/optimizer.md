@@ -26,6 +26,14 @@ Unsold units contribute no receipts within the window. Exclude deposits and reli
 
 Choose the combination with the highest total expected profit under **one** budget and **one** time cap. Sum batch costs and cast times across all professions. Limit each recipe across all alts. As in the web solver, select at most one recipe option per output to avoid counting the same demand twice. Prefer more distinct recipes on equal profit, then use stable IDs for repeatability. Bound the work and label any approximate result. An interrupted search cannot prove that a plan is impossible.
 
+## Optional demand settings
+
+The [preview](phase4.md#slow-selling-items) defaults to two selling days and strict selection. With rounding enabled, use the ceiling of the positive demand mean for regular selection. Always calculate displayed expected sales, profit and ROI from the original mean. Full-sale profit assumes every produced unit sells after the same auction cut.
+
+Speculative stocking considers only outputs with no qualifying regular option. Require positive demand and positive full-sale profit per batch meeting both floors. Rank by full-sale ROI times the probability of at least one sale. Allocate one craft per distinct output before a second pass for larger targets. Limit each output to a single recipe and owner. Reserve actual material cost, time and known stock before the regular search. The speculative ceiling is the requested percentage of the total budget rounded down to whole copper. Unused funds remain available to regular crafts. Time and materials have no separate speculative allocation.
+
+Mark plans with speculative crafts approximate. This allocation favors coverage of slow sellers and can lower expected returns. It uses craft targets, does not subtract owned items and never assumes that demand guarantees a sale. The queue comparison still reports only the positive difference above matching pending counts.
+
 ## Small acceptance example
 
 Suppose 100 units sell daily, share is 1% and the window is 48 hours. Mean personal demand is two units. Each batch produces one item, costs 220c, takes 20 seconds and earns 950c after fees if sold. Use 1g budget, 15% ROI, 1s minimum profit, 100 crafts per recipe and 60 minutes total.

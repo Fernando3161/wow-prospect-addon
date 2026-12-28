@@ -111,3 +111,50 @@ Normalize TSM quotes for selected saved professions and maximize expected profit
 Changed paths are `WoWProspect/{Planner,Market,Main}.lua`, `WoWProspect/WoWProspect.toc`, `tests/phase3.lua`, `README.md`, [phase3.md](phase3.md) and this log.
 
 The [calculation contract](phase3.md) uses a provisional 5% cut and 48-hour horizon. Live quote coverage, tooltip comparisons, binding behavior and client responsiveness still need a Forever check with the Phase 4 preview. No installation or queue changes. The independent Phase 2 profession UI check and the Phase 1 standalone writer limitation remain open.
+
+## PHASE-4 · In-game planning preview
+
+2026-12-28 · Branch `phase/04-planning-preview` from accepted Phase 3 merge `bc1e3ba` · **GATE-4 BLOCKED pending remaining Forever checks** · Owner approved merging the preview including Phase 4.1.
+
+Open the planning panel from either available slash command. Select saved professions, edit the six controls and review the Phase 3 result and read-only queue comparison. Preserve the snapshot browser and diagnostics. Sending stays disabled.
+
+**GATE-4** requires closed-window planning with offline crafters, unchanged snapshots and queue, matching fixture totals, invalid money and fractional share checks, stale records, an empty plan and recalculation. Verify locally with simulated controls and separately in Forever.
+
+### VERIFY-4
+
+| Check | Result |
+|---|---|
+| Installed manifest and public API inspection with `rg` | TSM v4.15.15 and AppHelper v4.15.1. The public iterator exposes recipe, item and pending count. No verified setter. |
+| Owner-authorized installation on 2026-12-28 | PASS on disk. Verified a backup of Phase 2 alpha 3 under `dist/rollback-20261228-120538/`. Installed only WoWProspect 0.4.0-alpha.1. All ten installed files matched the ZIP by SHA-256. All four Lua suites passed against the installed copy in simulation. TSM, AppHelper and saved data were untouched. |
+| `python -` with Lua 5.1 via temporary Lupa, `tests/phase1.lua` through `tests/phase4.lua` | PASS locally. Existing diagnostics, snapshots and 120 optimizer comparisons passed. Simulated slash command, controls and callbacks covered a non-crafter, offline selection, all six fields, stale data, invalid money, fractional share, zero writes, empty plans, shared funds and unchanged saved data. |
+| Simulated panel against the Phase 3 example | PASS. Two batches, spend 440c, remainder 9560c, expected profit displayed as 9s 46c and 945.73c in the report, 214.94% ROI, 40 seconds. One pending showed +1. Three pending showed +0. The report omitted names, budget and remainder. |
+| Simulated recalculation and pagination | PASS. Edits, a changed queue, changed quotes and a character refresh invalidated results. Checked cancel, close, reopen, multiple pages, returning from snapshots and an unknown queue match. The send control was disabled. |
+| Read-only saved roster replay with synthetic prices, money, bindings and queue | PASS in simulation. Six complete profession lists, 222 records over 23 simulated pricing frames. The plan contained 83 recipes with 139 exclusions. Paged through both lists and exercised periodic checks with zero writes. These counts describe the fixture only. |
+| Python `zipfile` and temporary extraction | PASS. `dist/WoWProspect-0.4.0-alpha.1.zip` contains the Forever manifest and nine Lua files under one addon folder. All bytes matched. All four Lua suites passed again using the extracted folder. SHA-256 `99b7e17aaa8f8bd06a368d4de9be49a189062816abe24409c19f7f60e0684be7`. |
+
+Changed paths include `WoWProspect/{Main,Market,Panel,Preview,Viewer}.lua`, `WoWProspect/WoWProspect.toc`, `tests/{phase2,phase4}.lua`, `README.md`, `docs/phase3.md`, [phase4.md](phase4.md) and this log.
+
+Follow the [Forever review](phase4.md#forever-review) to confirm real layout, responsiveness, offline planning, item binding and price coverage, tooltip comparisons and unchanged queue counts. The 24-hour age warning is advisory. Standalone queue writes remain blocked.
+
+### PHASE-4.1 · Demand and speculative stock
+
+2026-12-28 · Branch `phase/04-planning-preview` · **GATE-4.1 BLOCKED pending detailed live validation** · Owner accepted the calculation preview for merge and plans to evaluate it against market volume.
+
+Keep the strict 48-hour default. Offer a configurable selling window, optional upward rounding of positive personal demand and optional speculative crafts with a separate share of the total budget. Identify these choices and distinguish forecast profit from profit if all units sell.
+
+Verify the low-volume example, unchanged strict results, caps, threshold equality, missing and zero demand, duplicate outputs, shared resources and the panel controls. Build and verify a standalone ZIP before installing it with a rollback copy. Verify the installed files and keep TSM read-only.
+
+#### VERIFY-4.1
+
+- PASS locally. Ran `tests/phase*.lua` with `python -` and temporary Lua 5.1 Lupa runtimes. Five suites passed including the previous 120 comparisons, rounding, 7-day selection, speculative limits, pricing, negative forecasts, duplicate ownership, invalid inputs and the preview controls.
+- The synthetic mace at 0.8 daily sales, 10% share and two days yielded 0.16 personal demand. The strict plan excluded it. Speculative stocking selected one with a 1g allowance. Forecast profit was −5786.10c against 18500c if sold. One copper below the required total budget excluded it.
+- PASS for 500 additional seeded synthetic cases checking time, materials, budget, stock share and one assignment per output. A read-only saved roster replay exposed a sort comparison with missing batch counts. Fixed it and added a 100-way tie test. The final replay with synthetic prices and mixed demand accounted for 222 recipes over 23 simulated frames with no queue writes.
+- PASS for packaging and installation. Python `zipfile` verified `dist/WoWProspect-0.4.1-alpha.1.zip` and the clean extraction. SHA-256 `7c604ce212a581df9d7dd3d49bc5ab86b0f4ce00ad44b633fd165b01d7781af6`. Backed up the prior addon under `dist/rollback-20261228-123550/`, then installed only WoWProspect as requested. All ten installed files matched the archive. All five suites passed against the extraction and the installed copy. The running game, TSM, AppHelper and saved data were left alone.
+
+Changed paths for this refinement are `WoWProspect/{Planner,Preview,Panel,Main}.lua`, `WoWProspect/WoWProspect.toc`, `tests/phase4.lua`, `tests/phase4_demand.lua`, `README.md`, `docs/{phase3,phase4,product,optimizer}.md` and this log. Existing bags and auctions are not deducted. The stock cap applies only to speculative rows. Sending remains disabled.
+
+#### Merge review · 2026-12-28
+
+The owner reported that the panel operates in Forever and requested the merge. See [issue #5](https://github.com/Fernando3161/wow-prospect-addon/issues/5). All five Lua suites passed again. Python verified the ZIP hash and identical contents for all ten runtime files in the workspace, archive and installation. The detailed [Forever review](phase4.md#forever-review), including live volume and queue comparisons, remains unconfirmed.
+
+Rechecked the Phase 5 prerequisite with `rg` in the installed TSM v4.15.15 public API. The queue functions remain `CraftingQueueIterator` and `GetCraftingQueueItemMaterials`. Both read data. The [standalone queue test](tsm.md#standalone-queue-test) still requires a verified way to add a previously absent recipe with its crafter offline. Phase 5 has not started.
