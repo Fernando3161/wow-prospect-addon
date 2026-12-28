@@ -1,5 +1,22 @@
 # TradeSkillMaster integration
 
+## Installation and queue support
+
+**No TSM patch is needed to plan crafts.** On Forever interface 16001 with unmodified TSM v4.15.15, the Prospect ZIP supports account snapshots, market pricing, inventory-aware plans and read-only queue checks. **Send to TSM** requires a separate private integration. It is unavailable from the ZIP alone.
+
+1. Install TradeSkillMaster and TradeSkillMaster_AppHelper separately and sync the TSM Desktop App.
+2. With the game closed, extract the Prospect ZIP into `_forever_/Interface/AddOns/`. Check that the manifest is at `WoWProspect/WoWProspect.toc`. When upgrading Prospect, replace only the WoWProspect addon folder. Leave saved data intact.
+3. Launch Forever and run `/wowprospect diag`. Check the client, TSM and AppHelper versions. On stock TSM v4.15.15, **Queue writes BLOCKED** is expected. It does not indicate a failed planner installation.
+4. Open each relevant profession once on its owner to collect recipes. On any character, open `/wowprospect`, choose complete snapshots and click **Calculate**. Use **Check TSM** to compare batches and materials without changing the queue.
+
+After a TSM update, run diagnostics again. The checked build is v4.15.15. Other builds require a compatibility review before queue checks or sending can be enabled. A disabled **Send to TSM** button can also mean the current plan failed validation or already has enough batches queued.
+
+### Distribution decision
+
+The installed `TradeSkillMaster/LICENSE.md`, exception 2, permits personal modifications and requires express consent for distributing modification instructions. Keep the private tool, its instructions, backups and TSM files out of the repository and release artifacts. Package only `WoWProspect/`. Describe the ZIP as a planner with queue comparison.
+
+For a release with automatic submission, first ask TradeSkillMaster for a supported public API to verify an offline crafter's recipe, output and yield and raise a queue count to a target. If a separate patch is still needed, request express written permission covering both the installer and the instructions before distribution. The installed license lists [admin@tradeskillmaster.com](mailto:admin@tradeskillmaster.com) for licensing questions. See also [TSM support](https://support.tradeskillmaster.com/contact-us).
+
 ## What Phase 0 established
 
 Read-only inspection on 2026-12-27 found Forever `Wow.exe` version `1.60.1.71619`, TradeSkillMaster **v4.15.15** and TradeSkillMaster_AppHelper **v4.15.1**. Both manifests include interface `16001`. Verify the live interface number and versions in the client before relying on them. Paths below are relative to the installed TradeSkillMaster folder unless specified.

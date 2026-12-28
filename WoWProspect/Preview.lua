@@ -74,6 +74,17 @@ function Preview.Parse(values, shared, roundUp, speculative)
     return controls
 end
 
+-- Validate a preference independently so a typo in one field doesn't lose
+-- changes to the others. Use the same units and limits as Calculate.
+function Preview.ValidSetting(key, text)
+    if type(text) ~= "string" or #text > 24 then return false end
+    local values = {}
+    for _, field in ipairs(Preview.fields) do values[field[1]] = field[3] end
+    values.budget = "0"
+    values[key] = text
+    return Preview.Parse(values, false, false, true) ~= nil
+end
+
 function Preview.Money(amount)
     if not amount then return "—" end
     if amount < 0 then return "-" .. Preview.Money(-amount) end

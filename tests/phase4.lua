@@ -12,6 +12,9 @@ local function widget(kind, name)
     function w:SetText(value) self.text=value end
     function w:GetText() return self.text end
     function w:GetFrameLevel() return 1 end
+    function w:SetFrameStrata(value) self.strata=value end
+    function w:SetToplevel(value) self.topLevel=value end
+    function w:Raise() self.raised=true end
     function w:IsEnabled() return self.enabled end
     function w:SetEnabled(value) self.enabled=value end
     function w:Disable() self.enabled=false end
@@ -93,7 +96,7 @@ local function dump(t)
     end
     return "{" .. table.concat(fields,",") .. "}"
 end
-local before = dump(s.db)
+local before = dump(s.db.markets)
 for _, f in ipairs(frames) do
     if f.event == "PLAYER_LOGIN" then f.scripts.OnEvent(f, "PLAYER_LOGIN") end
 end
@@ -107,6 +110,7 @@ local function contains(f, text)
     assert(f.text:find(text, 1, true), f.text .. " missing " .. text)
 end
 assert(ui:IsShown() and ui.fields.budget.text=="1g" and ui.selected==0)
+assert(ui.topLevel and ui.raised and ui.strata=="MEDIUM")
 assert(calls==0 and reads==0 and not button("Send to TSM").enabled)
 calculate()
 contains(ui.status, "Select")
@@ -277,7 +281,7 @@ ns.RefreshViewer()
 assert(not ui.lines[1]:IsShown())
 contains(ui.status, "refreshed")
 ui.owners[2]:Click()
-assert(ui.selected==0 and dump(s.db)==before)
+assert(ui.selected==0 and dump(s.db.markets)==before)
 run("")
 assert(not ui:IsShown() and writes==0 and pending==3)
 print("PASS: offline selection, six fields, stale data, exact totals, shared funds, queue reads and invalidation")
@@ -312,6 +316,8 @@ button("Clear"):Click()
 assert(ui.selected==0 and not ui.lines[1]:IsShown())
 button("Snapshots & reports"):Click()
 assert(ns.ViewerShown() and not ui:IsShown())
+local viewer = env.WoWProspectViewer
+assert(viewer.topLevel and viewer.raised and viewer.strata=="MEDIUM")
 button("Planner"):Click()
 assert(ui:IsShown() and not ns.ViewerShown())
 button("All"):Click()
@@ -331,3 +337,45 @@ end})
 assert(plan.queueUnknown and not choice.add)
 assert(writes==0)
 print("PASS: multi-page roster, progress, cancellation, snapshot navigation, unknown queue counts and zero writes")
+
+-- Save on logout without calculating. A fresh panel has no session-local
+-- selection or preview and can only recover settings via the shared DB.
+local expected = {shareBps="0,75%",budget="50s",minRoiBps="18%",minProfit="2s",
+    maxCrafts="47",maxMs="33.5",days="4",stockTarget="3",stockBps="25%"}
+for key,text in pairs(expected) do ui.fields[key]:edit(text) end
+if not ui.roundUp.text:find("[x]",1,true) then ui.roundUp:Click() end
+if not ui.speculative.text:find("[x]",1,true) then ui.speculative:Click() end
+if not ui.shared.text:find("[x]",1,true) then ui.shared:Click() end
+ui.scripts.OnEvent(ui,"PLAYER_LOGOUT")
+local function reopen(db,guid,copper)
+    ns.session=assert(ns.Store.Open(db,"other market",guid,guid))
+    ns.session.moneyReady=true
+    ns.Store.Money(ns.session,copper,now)
+    setfenv(assert(loadfile("WoWProspect/Panel.lua")),env)("WoWProspect",ns)
+    run("")
+    ui=env.WoWProspectPlanner
+    assert(ui.selected==0 and not ui.send.enabled and not ui.lines[1]:IsShown())
+end
+reopen(s.db,"Alt",30000)
+for key,text in pairs(expected) do assert(ui.fields[key].text==text,key) end
+for _,switch in ipairs({ui.roundUp,ui.speculative,ui.shared}) do contains(switch,"[x]") end
+ui.fields.shareBps:edit("101%")
+ui.fields.maxCrafts:edit("0")
+ui.fields.maxMs:edit("")
+ui.fields.budget:edit("")
+ui.roundUp:Click()
+ui.speculative:Click()
+ui.shared:Click()
+run("")
+assert(not s.db.plannerSettings.budget)
+reopen(s.db,"Another",40000)
+assert(ui.fields.shareBps.text=="0,75%" and ui.fields.maxCrafts.text=="47")
+assert(ui.fields.maxMs.text=="" and ui.fields.budget.text=="4g")
+for _,switch in ipairs({ui.roundUp,ui.speculative,ui.shared}) do contains(switch,"[ ]") end
+run("")
+assert(not s.db.plannerSettings.budget)
+s.db.plannerSettings.days={}
+reopen(s.db,"Alt",30000)
+assert(ui.fields.days.text=="2" and ui.fields.budget.text=="3g")
+assert(writes==0)
+print("PASS: ordinary window stacking flags, account settings, invalid input, automatic and manual budgets")

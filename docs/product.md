@@ -8,6 +8,12 @@ Opening the panel must never change the TSM queue. **Calculate** produces a prev
 
 ## Controls
 
+The planner and snapshot viewer are ordinary movable windows. Clicking a visible part of another normal window should bring it forward. Click Prospect to bring it back.
+
+Prospect remembers the nine planner fields and all three switches across characters and markets on the same account. **Calculate**, closing the panel and logging out or reloading save valid entries independently. An invalid field leaves its previous saved value intact. Character selections, previews and queue checks do not carry over to another login.
+
+The budget follows available funds until you enter an amount. A manual budget is shared across the account and must still fit the selected funds before calculation. Clear **Gold to spend** and reopen the planner to resume automatic budgeting.
+
 | Input | Example | Meaning |
 |---|---|---|
 | Market share | 1% | Estimated share of daily units sold for each output, including fractional percentages |

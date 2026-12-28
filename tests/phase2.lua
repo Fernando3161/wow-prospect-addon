@@ -10,6 +10,7 @@ local function login(guid, slots, faction, options)
         function w:SetScript(e, fn) self.scripts[e] = fn end
         function w:SetText(value) self.text = value end
         function w:Show() self.shown = true end
+        function w:Raise() self.raised = true end
         function w:Hide() self.shown = false end
         function w:IsShown() return self.shown end
         function w:CreateFontString() return widget() end
